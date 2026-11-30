@@ -134,6 +134,7 @@
   .blegend{display:flex;gap:14px;justify-content:center;font-size:.8rem;color:var(--muted);font-weight:700;margin-bottom:8px}
   .blegend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
   .bnums{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+  .bnums.b3{grid-template-columns:1fr 1fr 1fr}
   .bnums div{background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:10px 4px}
   .bnums small{display:block;color:var(--muted);font-size:.78rem;font-weight:700}
   .bnums b{font-size:1.08rem}
@@ -730,20 +731,19 @@ async function renderBudget(){
     const pc = v => b.budget ? Math.max(0, Math.min(100, v / b.budget * 100)) : 0;
     let msg;
     if (!b.budget) msg = ['#f3e9d7', 'var(--ink)', 'Écris au-dessus combien tu as pour Noël : l\'appli calculera combien mettre dans chaque cadeau.'];
-    else if (spentReal > b.budget) msg = ['#fbe9ea', 'var(--red)', `⚠️ Tu as déjà dépassé ton budget de ${euros(spentReal - b.budget)}.`];
+    else if (spentReal > b.budget) msg = ['#fbe9ea', 'var(--red)', `⚠️ Tu dépasses ton budget de ${euros(spentReal - b.budget)}.`];
     else if (todo.length && avail < sMin) msg = ['#fbe9ea', 'var(--red)', `⚠️ Même en prenant le bas de chaque fourchette, il manque ${euros(sMin - avail)}. Baisse une fourchette, enlève un achat ou revois l'estimation du repas.`];
     else if (todo.length && avail < sMax) msg = ['#fff3d6', '#8a5a00', `💡 Pour tenir ton budget, vise les montants proposés sur chaque cadeau (${euros(avail)} à répartir sur ${todo.length} achat${todo.length > 1 ? 's' : ''}).`];
     else if (todo.length) msg = ['#e9f3ec', 'var(--green)', `👍 Tu peux viser le haut de tes fourchettes, et il te restera encore ${euros(left)}.`];
     else if (left < 0) msg = ['#fbe9ea', 'var(--red)', `⚠️ Avec l'estimation du repas, tu dépasses de ${euros(-left)}.`];
     else msg = ['#e9f3ec', 'var(--green)', `👍 Tout est prévu, il te reste ${euros(left)}.`];
+    const totalPlan = spentReal + planned;   // tout ce qui est prévu (achats faits + à faire + repas)
     $('#bSummary').innerHTML = (b.budget ? `
-      <div class="bbar ${spentReal > b.budget ? 'over' : ''}"><i class="real" style="width:${pc(spentReal)}%"></i><i class="plan" style="width:${pc(planned)}%"></i></div>
-      <div class="blegend"><span style="--c:var(--green)">Déjà payé</span><span style="--c:#e8b44a">Prévu</span><span style="--c:#efe5d1">Libre</span></div>` : '') + `
-      <div class="bnums">
+      <div class="bbar ${left < 0 ? 'over' : ''}"><i class="${left < 0 ? 'real' : 'plan'}" style="width:${pc(totalPlan)}%"></i></div>` : '') + `
+      <div class="bnums b3">
         <div><small>Mon budget</small><b>${b.budget ? euros(b.budget) : '—'}</b></div>
-        <div><small>Déjà payé</small><b>${euros(spentReal)}</b></div>
-        <div><small>Encore prévu</small><b>${euros(planned)}</b></div>
-        <div><small>${left < 0 ? 'Il manque' : 'Reste libre'}</small><b style="color:${!b.budget ? 'inherit' : left < 0 ? 'var(--red)' : 'var(--green)'}">${b.budget ? euros(Math.abs(left)) : '—'}</b></div>
+        <div><small>Prévu au total</small><b>${euros(totalPlan)}</b></div>
+        <div><small>${left < 0 ? 'Il manque' : 'Reste'}</small><b style="color:${!b.budget ? 'inherit' : left < 0 ? 'var(--red)' : 'var(--green)'}">${b.budget ? euros(Math.abs(left)) : '—'}</b></div>
       </div>
       <div class="bmsg" style="background:${msg[0]};color:${msg[1]}">${msg[2]}</div>`;
     // 4) Liste des cadeaux
@@ -770,7 +770,7 @@ async function renderBudget(){
         </div>
         <div class="res">
           ${total ? `Repas ≈ <b>${euros(total)}</b> pour tous${fam ? `, divisé entre ${fam} famille${fam > 1 ? 's' : ''} → ta part ≈ <b>${euros(est)}</b>` : ''}<br>` : '<span class="hint">Ex. : 15 personnes × 25 € (≈ courses + boissons par personne).</span><br>'}
-          ${part && part.who ? `Déjà dans les tickets : ta part <b>${euros(real)}</b> (tu as avancé ${euros(part.paid)})<br>` : ''}
+          ${part && part.who && real ? `Selon les tickets pour l'instant : ta part <b>${euros(real)}</b><br>` : ''}
           Compté dans ton budget : <b>${euros(counted)}</b>
         </div>
         <label class="ck"><input type="checkbox" data-done="${esc(sp.id)}" ${cfg.done ? 'checked' : ''}> Les comptes sont finis (prendre le vrai montant)</label>
