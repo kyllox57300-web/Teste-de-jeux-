@@ -124,6 +124,8 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
   - Plusieurs Noël (30/11) : bouton « 📍 nom ▾ » sous le titre. Chaque Noël = sa base locale (`depenses-noel` pour le 1er,
     `depenses-noel-<id>` ensuite) et son groupe. Liste dans localStorage `dn-spaces` / `dn-cur`. Un lien d'invitation
     d'un autre groupe crée un nouveau Noël (au lieu de quitter le groupe actuel) ; si le groupe est déjà là, on y va.
+  - Onglet 🐷 Budget (30/11) : personnel, jamais envoyé en ligne (localStorage `dn-budget`). Budget total, ma part dans
+    chaque Noël (lue dans la base locale de chaque Noël, selon « qui je suis » dedans) + achats perso hors partage.
   - Idées : lecture auto du montant sur la photo.
 
 ## À faire

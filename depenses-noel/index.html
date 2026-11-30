@@ -75,7 +75,7 @@
   .transfer .money{margin-left:auto;background:var(--gold);color:#3a2a07;border-radius:999px;padding:4px 12px;font-weight:800}
   .ok{background:#e9f3ec;border:2px solid #cfe5d6;color:var(--green);border-radius:14px;padding:14px;font-weight:800;text-align:center;margin-top:8px}
   nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(10,30,22,.94);backdrop-filter:blur(8px);border-top:1px solid rgba(255,255,255,.1);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px}
-  nav button{flex:1;max-width:130px;background:transparent;color:#b9cbbf;padding:8px 4px;border-radius:12px;font-size:.82rem;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav button{flex:1;max-width:110px;min-width:0;background:transparent;color:#b9cbbf;padding:8px 4px;border-radius:12px;font-size:.82rem;display:flex;flex-direction:column;align-items:center;gap:2px}
   nav button .i{font-size:1.4rem}
   nav button.on{background:rgba(232,180,74,.16);color:var(--gold)}
   .fab{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:min(492px,calc(100% - 28px));padding:16px;font-size:1.1rem}
@@ -126,6 +126,19 @@
   .space-item{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:14px;text-align:left;width:100%;font-size:1.05rem}
   .space-item.on{border-color:var(--green);background:#f4faf6}
   .space-item small{margin-left:auto;color:var(--muted);font-size:.8rem;font-weight:700}
+  .bbar{height:16px;border-radius:999px;background:#efe5d1;overflow:hidden;margin:10px 0 6px}
+  .bbar i{display:block;height:100%;border-radius:999px;transition:width .4s}
+  .bnums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+  .bnums div{background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:10px 4px}
+  .bnums small{display:block;color:var(--muted);font-size:.78rem;font-weight:700}
+  .bnums b{font-size:1.05rem}
+  .bmsg{text-align:center;font-weight:800;margin-top:10px;border-radius:12px;padding:10px}
+  .brow{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:12px;margin-bottom:8px;width:100%;text-align:left}
+  .brow .mid{flex:1;min-width:0}
+  .brow .mid b{display:block;overflow-wrap:anywhere}
+  .brow .mid small{color:var(--muted);font-size:.83rem}
+  .brow .amt{font-weight:800;white-space:nowrap}
+  .brow .x{background:#f3e9d7;color:var(--muted);width:38px;height:38px;border-radius:10px;flex:none}
   .split-note{font-size:.85rem;color:var(--muted);margin-top:6px}
 </style>
 </head>
@@ -171,6 +184,32 @@
       <div id="transfers"></div>
     </div>
     <button class="btn green full" id="shareBilan">📤 Envoyer le bilan (WhatsApp, SMS…)</button>
+  </section>
+
+  <!-- MON BUDGET (personnel, reste sur cet appareil) -->
+  <section class="view" id="v-budget">
+    <div class="card">
+      <h2>Mon budget de Noël 🐷</h2>
+      <p class="hint">🔒 Personnel : il reste sur ce téléphone, personne d'autre ne le voit. Il compte tous tes Noël.</p>
+      <label class="lbl" for="bTotal">Mon budget total pour Noël</label>
+      <input inputmode="decimal" id="bTotal" class="amount-in" placeholder="Ex. : 600" autocomplete="off">
+      <div id="bSummary" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <h2>Ma part dans chaque Noël</h2>
+      <p class="hint">Ce que tu paies vraiment une fois que tout le monde s'est remboursé.</p>
+      <div id="bSpaces" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>Mes achats perso 🎁</h2>
+      <p class="hint">Ce que tu achètes de ton côté, hors partage (cadeaux pour tes proches, déco…).</p>
+      <div class="row" style="margin-top:12px">
+        <input type="text" id="pLabel" placeholder="Quoi ? (ex. : cadeau Léa)" maxlength="40" autocomplete="off" style="flex:2">
+        <input inputmode="decimal" id="pAmount" placeholder="€" autocomplete="off" style="flex:1;text-align:center">
+      </div>
+      <button class="btn full" id="pAdd" style="margin-top:10px">➕ Ajouter</button>
+      <div id="pList" style="margin-top:12px"></div>
+    </div>
   </section>
 
   <!-- GROUPE -->
@@ -237,6 +276,7 @@
   <button class="on" data-v="tickets"><span class="i">🧾</span>Tickets</button>
   <button data-v="repas"><span class="i">🍽️</span>Repas</button>
   <button data-v="bilan"><span class="i">💰</span>Bilan</button>
+  <button data-v="budget"><span class="i">🐷</span>Budget</button>
   <button data-v="groupe"><span class="i">👨‍👩‍👧‍👦</span>Groupe</button>
 </nav>
 
@@ -366,9 +406,9 @@ function goSpace(id, g){
 
 /* ---------- Stockage local (IndexedDB, pour garder les photos) ---------- */
 let db;
-function openDB(){
+function openDB(id){
   return new Promise((res, rej) => {
-    const r = indexedDB.open(dbName(spaceId), 1);
+    const r = indexedDB.open(dbName(id || spaceId), 1);
     r.onupgradeneeded = () => {
       const d = r.result;
       d.createObjectStore('kv');
@@ -412,7 +452,7 @@ const myId = () => { const id = me ? resolveId(me) : null; return id && person(i
 const canEdit = t => !!myId() && (t.payer === myId() || (t.by && t.by === myId()));
 
 /* ---------- Argent ---------- */
-const fmt = c => (c/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €';
+const fmt = c => (c/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + '\u00a0€';
 function parseAmount(str){
   const s = String(str).replace(/\s|€/g,'').replace(',', '.');
   if (!/^\d*\.?\d{0,2}$/.test(s) || s === '' || s === '.') return null;
@@ -466,6 +506,7 @@ function render(){
   const c = compute();
   $('#hdrTotal').textContent = fmt(c.total);
   renderTickets(); renderMeal(); renderBilan(c); renderPeople(); renderSync();
+  if ($('#v-budget').classList.contains('on')) renderBudget();
   $('#fab').style.display = $('#v-tickets').classList.contains('on') && people.length ? '' : 'none';
 }
 function renderTickets(){
@@ -587,12 +628,98 @@ $('#shareMeal').onclick = async () => {
   catch(e){ prompt('Copie ce texte :', text); }
 };
 
+/* ---------- Mon budget (personnel, jamais envoyé en ligne) ---------- */
+const getBudget = () => lsGet('dn-budget', {budget:0, perso:[]});
+const setBudget = b => lsSet('dn-budget', b);
+// Lit les données d'un autre Noël rangé sur cet appareil
+async function readSpace(id){
+  if (id === spaceId) return {pAll:peopleAll, tks:tickets, meId:me};
+  const d = await openDB(id);
+  const get = (store, fn) => new Promise(res => { try { const r = fn(d.transaction(store).objectStore(store)); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch(e){ res(null); } });
+  const [pAll, meId, tks] = await Promise.all([get('kv', s => s.get('people')), get('kv', s => s.get('me')), get('tickets', s => s.getAll())]);
+  d.close();
+  return {pAll: pAll || [], tks: tks || [], meId: meId || null};
+}
+// Ma part et ce que j'ai avancé dans un Noël (même calcul que le bilan)
+function partOf({pAll, tks, meId}){
+  const res = id => { for (let i = 0; i < 6; i++){ const p = pAll.find(x => x.id === id); if (!p || !p.mergedInto) break; id = p.mergedInto; } return id; };
+  const liveP = pAll.filter(p => !p.deleted), isLive = id => liveP.some(p => p.id === id);
+  const m = meId ? res(meId) : null;
+  if (!m || !isLive(m)) return null;
+  let owe = 0, paid = 0;
+  for (const t of tks){
+    if (t.deleted) continue;
+    if (res(t.payer) === m) paid += t.amount;
+    const ids = (t.split && t.split.length ? t.split.map(res) : liveP.map(p => p.id)).filter((id, i, a) => isLive(id) && a.indexOf(id) === i);
+    const k = ids.indexOf(m); if (k < 0) continue;
+    const base = Math.floor(t.amount / ids.length), rest = t.amount - base * ids.length;
+    owe += base + (k < rest ? 1 : 0);
+  }
+  return {owe, paid, who: pAll.find(p => p.id === m).name};
+}
+let budgetBusy = false;
+async function renderBudget(){
+  if (budgetBusy) return; budgetBusy = true;
+  try {
+    const b = getBudget();
+    if (document.activeElement !== $('#bTotal')) $('#bTotal').value = b.budget ? (b.budget/100).toFixed(2).replace('.', ',').replace(',00','') : '';
+    const rows = [];
+    for (const sp of spaces){
+      let part = null; try { part = partOf(await readSpace(sp.id)); } catch(e){}
+      rows.push({sp, part});
+    }
+    const perso = b.perso.reduce((a, x) => a + x.amount, 0);
+    const shared = rows.reduce((a, r) => a + (r.part ? r.part.owe : 0), 0);
+    const spent = shared + perso, left = b.budget - spent;
+    const pct = b.budget ? Math.min(100, Math.round(spent / b.budget * 100)) : 0;
+    const col = !b.budget ? '#999' : pct >= 100 ? 'var(--red)' : pct >= 80 ? '#d08a1e' : 'var(--green)';
+    $('#bSummary').innerHTML = `
+      ${b.budget ? `<div class="bbar"><i style="width:${pct}%;background:${col}"></i></div>` : ''}
+      <div class="bnums">
+        <div><small>Budget</small><b>${b.budget ? fmt(b.budget) : '—'}</b></div>
+        <div><small>Dépensé</small><b>${fmt(spent)}</b></div>
+        <div><small>${left < 0 ? 'Dépassé' : 'Reste'}</small><b style="color:${b.budget ? col : 'inherit'}">${b.budget ? fmt(Math.abs(left)) : '—'}</b></div>
+      </div>
+      ${!b.budget ? '<p class="hint" style="margin-top:10px;text-align:center">Écris ton budget au-dessus pour voir ce qu\'il te reste.</p>'
+        : left < 0 ? `<div class="bmsg" style="background:#fbe9ea;color:var(--red)">⚠️ Budget dépassé de ${fmt(-left)}</div>`
+        : pct >= 80 ? `<div class="bmsg" style="background:#fff3d6;color:#8a5a00">Attention, tu as utilisé ${pct} % de ton budget</div>`
+        : `<div class="bmsg" style="background:#e9f3ec;color:var(--green)">👍 Tout va bien (${pct} % utilisé)</div>`}`;
+    $('#bSpaces').innerHTML = rows.map(({sp, part}) => `<button class="brow" data-gospace="${esc(sp.id)}">
+        <span class="mid"><b>🎄 ${esc(sp.name)}${sp.id === spaceId ? ' <small>(ici)</small>' : ''}</b>
+        <small>${part ? `${esc(part.who)} · tu as avancé ${fmt(part.paid)}` : 'Choisis « qui tu es » dans ce Noël (onglet Groupe)'}</small></span>
+        <span class="amt">${part ? fmt(part.owe) : '—'}</span></button>`).join('')
+      + (perso ? `<div class="brow"><span class="mid"><b>🎁 Achats perso</b></span><span class="amt">${fmt(perso)}</span></div>` : '');
+    $('#pList').innerHTML = b.perso.length ? b.perso.slice().reverse().map(x => `<div class="brow"><span class="mid"><b>${esc(x.label || 'Achat')}</b></span><span class="amt">${fmt(x.amount)}</span><button class="x" data-pdel="${esc(x.id)}" aria-label="Retirer">✕</button></div>`).join('') : '<p class="hint">Rien pour l\'instant.</p>';
+  } finally { budgetBusy = false; }
+}
+$('#bTotal').addEventListener('change', () => {
+  const v = $('#bTotal').value.trim(); const b = getBudget();
+  if (v && parseAmount(v) == null) return toast('Écris un montant (ex. : 600)');
+  b.budget = v ? parseAmount(v) : 0; setBudget(b); renderBudget();
+});
+$('#bTotal').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bTotal').blur(); });
+$('#pAdd').onclick = () => {
+  const amount = parseAmount($('#pAmount').value);
+  if (!amount){ $('#pAmount').focus(); return toast('Écris le montant'); }
+  const b = getBudget(); b.perso.push({id:uid(), label:$('#pLabel').value.trim(), amount}); setBudget(b);
+  $('#pLabel').value = ''; $('#pAmount').value = ''; renderBudget(); toast('Ajouté à ton budget ✅');
+};
+$('#pAmount').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pAdd').click(); });
+$('#pList').onclick = e => {
+  const x = e.target.closest('[data-pdel]'); if (!x) return;
+  const b = getBudget(); const it = b.perso.find(y => y.id === x.dataset.pdel);
+  if (!it || !confirm(`Retirer « ${it.label || 'Achat'} » (${fmt(it.amount)}) ?`)) return;
+  b.perso = b.perso.filter(y => y !== it); setBudget(b); renderBudget();
+};
+$('#bSpaces').onclick = e => { const x = e.target.closest('[data-gospace]'); if (x && x.dataset.gospace !== spaceId) goSpace(x.dataset.gospace); };
+
 /* ---------- Navigation ---------- */
 function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-'+v));
   $('#fab').style.display = v === 'tickets' && people.length ? '' : 'none';
   window.scrollTo(0,0);
+  if (v === 'budget') renderBudget();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
