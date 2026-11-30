@@ -106,7 +106,8 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
 - `eclats/` : tir et esquive, améliorations permanentes.
 - `singularite/` : jeu « Singularité ».
 - `snake/` : snake simple.
-- `roue-noel/` : roue du Père Noël secret (outil, pas un jeu).
+- `roue-noel/` : roue du Père Noël secret (outil, pas un jeu). Depuis le 30/11 : plusieurs tirages (Famille, Amis…),
+  barre en haut, stockage `roue-noel-v2` (l'ancien `roue-noel-v1` est repris comme « Tirage 1 »).
 - `depenses-noel/` : dépenses de Noël partagées (outil, créé le 26/11/2026). Groupe de personnes, tickets pris en photo
   (réduite < 650 Ko, gardée dans IndexedDB), montant, payé par, partagé entre (tous ou certains), bilan par personne,
   remboursements (le moins de virements possible), envoi du bilan en texte, sauvegarde/import par fichier `.json`.
@@ -120,6 +121,9 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
   - Onglet Repas (26/11) : chaque famille note ce qu'elle apporte (apéro, entrée, plat, fromage, dessert, boissons, autre)
     + précision. Synchro dans `groups/<code>/dishes` (règle Firebase mise à jour), chacun ne modifie que ses plats,
     envoi de la liste en texte.
+  - Plusieurs Noël (30/11) : bouton « 📍 nom ▾ » sous le titre. Chaque Noël = sa base locale (`depenses-noel` pour le 1er,
+    `depenses-noel-<id>` ensuite) et son groupe. Liste dans localStorage `dn-spaces` / `dn-cur`. Un lien d'invitation
+    d'un autre groupe crée un nouveau Noël (au lieu de quitter le groupe actuel) ; si le groupe est déjà là, on y va.
   - Idées : lecture auto du montant sur la photo.
 
 ## À faire

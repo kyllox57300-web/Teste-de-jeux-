@@ -122,6 +122,10 @@
   .dish .mid small{color:var(--muted);font-size:.85rem}
   .dish.mine{border-color:#cfe5d6;background:#f4faf6}
   .nobody{color:var(--muted);font-size:.9rem;font-style:italic;padding:2px 2px 6px}
+  .space-btn{margin-top:8px;background:rgba(232,180,74,.16);color:var(--gold);border:1px solid rgba(232,180,74,.45);border-radius:999px;padding:7px 16px;font-size:.95rem;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .space-item{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:14px;text-align:left;width:100%;font-size:1.05rem}
+  .space-item.on{border-color:var(--green);background:#f4faf6}
+  .space-item small{margin-left:auto;color:var(--muted);font-size:.8rem;font-weight:700}
   .split-note{font-size:.85rem;color:var(--muted);margin-top:6px}
 </style>
 </head>
@@ -130,6 +134,7 @@
 <main>
   <header>
     <h1>Dépenses de <span>Noël</span> 🎄</h1>
+    <button class="space-btn" id="spaceBtn"><span id="spaceName">Mon Noël</span> ▾</button><br>
     <div class="total">Total : <b id="hdrTotal">0,00 €</b></div>
     <div class="cloud" id="cloud" hidden></div>
   </header>
@@ -290,6 +295,20 @@
   </div>
 </div>
 
+<!-- Choix du Noël (plusieurs groupes sur le même appareil) -->
+<div class="sheet-bg" id="spaceBg">
+  <div class="sheet">
+    <div class="top"><h2 style="margin:0">Mes Noël 🎄</h2><button id="spaceClose">✕</button></div>
+    <p class="hint">Chaque Noël a ses propres personnes, tickets, repas et bilan. Touche-en un pour y aller.</p>
+    <div class="stack" id="spaceList" style="margin-top:12px"></div>
+    <div class="stack" style="margin-top:14px">
+      <button class="btn green full" id="spaceNew">➕ Nouveau Noël (autre famille, amis…)</button>
+      <button class="btn light full" id="spaceRename">✏️ Renommer ce Noël</button>
+      <button class="btn ghost" id="spaceDel" style="color:var(--red)">Retirer ce Noël de cet appareil</button>
+    </div>
+  </div>
+</div>
+
 <!-- Qui es-tu ? -->
 <div class="sheet-bg" id="meBg">
   <div class="sheet">
@@ -328,11 +347,28 @@ const FB_VERSION = '12.19.0';
 const $ = s => document.querySelector(s);
 const COLORS = ['#c8323c','#2e7d4f','#d08a1e','#3767b5','#8e44ad','#16a085','#d35400','#7f8c8d','#c0392b','#27ae60'];
 
+/* ---------- Plusieurs Noël sur le même appareil ----------
+   Chaque Noël a sa propre base locale (et son propre groupe en ligne).
+   Le premier garde la base d'origine « depenses-noel », les suivants « depenses-noel-<id> ». */
+function lsGet(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+let spaces = lsGet('dn-spaces', null) || [{id:'main', name:'Mon Noël', group:null}];
+let spaceId = lsGet('dn-cur', 'main');
+if (!spaces.some(x => x.id === spaceId)) spaceId = spaces[0].id;
+const space = () => spaces.find(x => x.id === spaceId);
+const saveSpaces = () => { lsSet('dn-spaces', spaces); lsSet('dn-cur', spaceId); };
+const dbName = id => id === 'main' ? 'depenses-noel' : 'depenses-noel-' + id;
+function goSpace(id, g){
+  spaceId = id; saveSpaces();
+  const q = new URLSearchParams(); if (EMU) q.set('emu', EMU); if (g) q.set('g', g);
+  location.replace(location.pathname + (q.toString() ? '?' + q : ''));
+}
+
 /* ---------- Stockage local (IndexedDB, pour garder les photos) ---------- */
 let db;
 function openDB(){
   return new Promise((res, rej) => {
-    const r = indexedDB.open('depenses-noel', 1);
+    const r = indexedDB.open(dbName(spaceId), 1);
     r.onupgradeneeded = () => {
       const d = r.result;
       d.createObjectStore('kv');
@@ -918,7 +954,9 @@ function newCode(){
   return 'NOEL-' + Array.from(r, x => A[x % A.length]).join('');
 }
 async function joinGroup(code){
-  stopSync(); groupCode = code; await kvSet('group', code);
+  const other = spaces.find(x => x.group === code && x.id !== spaceId);
+  if (other) return goSpace(other.id);
+  stopSync(); groupCode = code; await kvSet('group', code); space().group = code; saveSpaces();
   render(); await startSync();
 }
 $('#createGroup').onclick = async () => { const c = newCode(); groupOwner = c; await kvSet('groupOwner', c); await joinGroup(c); toast('Groupe créé ✅ Invite la famille !'); };
@@ -930,11 +968,40 @@ $('#joinGroup').onclick = async () => {
 };
 $('#leaveGroup').onclick = async () => {
   if (!confirm('Quitter le groupe sur cet appareil ? Les tickets déjà là restent, mais ne se mettront plus à jour.')) return;
-  stopSync(); groupCode = null; await kvDel('group'); render();
+  stopSync(); groupCode = null; await kvDel('group'); space().group = null; saveSpaces(); render();
+};
+/* ---------- Menu « Mes Noël » ---------- */
+function renderSpace(){ $('#spaceName').textContent = '📍 ' + space().name; }
+function openSpaces(){
+  $('#spaceList').innerHTML = spaces.map(x => `<button class="space-item ${x.id===spaceId?'on':''}" data-space="${esc(x.id)}">🎄 ${esc(x.name)}<small>${x.id===spaceId?'ici':''}</small></button>`).join('');
+  $('#spaceDel').hidden = spaces.length < 2;
+  $('#spaceBg').classList.add('show');
+}
+$('#spaceBtn').onclick = openSpaces;
+$('#spaceClose').onclick = () => $('#spaceBg').classList.remove('show');
+$('#spaceBg').onclick = e => { if (e.target === $('#spaceBg')) $('#spaceBg').classList.remove('show'); };
+$('#spaceList').onclick = e => { const b = e.target.closest('[data-space]'); if (b && b.dataset.space !== spaceId) goSpace(b.dataset.space); else if (b) $('#spaceBg').classList.remove('show'); };
+$('#spaceRename').onclick = () => {
+  const n = (prompt('Nom de ce Noël (ex. : Noël famille Lang, Noël des amis…)', space().name) || '').trim();
+  if (n){ space().name = n.slice(0, 30); saveSpaces(); renderSpace(); openSpaces(); }
+};
+$('#spaceNew').onclick = () => {
+  const n = (prompt('Nom du nouveau Noël (ex. : Noël belle-famille)', 'Noël ' + (spaces.length + 1)) || '').trim();
+  if (!n) return;
+  const id = uid(); spaces.push({id, name:n.slice(0, 30), group:null}); goSpace(id);
+};
+$('#spaceDel').onclick = () => {
+  if (spaces.length < 2) return;
+  const x = space();
+  if (!confirm(`Retirer « ${x.name} » de cet appareil ? Ses tickets disparaissent de ce téléphone${x.group ? ' (mais restent en ligne pour les autres du groupe)' : ''}.`)) return;
+  stopSync(); try { db.close(); } catch(e){}
+  spaces = spaces.filter(y => y !== x); const next = spaces[0].id;
+  const del = indexedDB.deleteDatabase(dbName(x.id));
+  del.onsuccess = del.onerror = del.onblocked = () => goSpace(next);
 };
 $('#inviteBtn').onclick = async () => {
   const url = location.origin + location.pathname + '?g=' + groupCode;
-  const text = `🎄 Dépenses de Noël : ouvre ce lien pour ajouter tes tickets dans le groupe de la famille (code ${groupCode}).\n${url}`;
+  const text = `🎄 ${space().name} — Dépenses de Noël : ouvre ce lien pour ajouter tes tickets et ce que tu apportes au repas (code ${groupCode}).\n${url}`;
   if (navigator.share){ try { await navigator.share({text}); return; } catch(e){ if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); toast('Lien copié, colle-le dans un message'); }
   catch(e){ prompt('Copie ce lien :', url); }
@@ -1037,11 +1104,17 @@ function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('sh
   if (!(await kvGet('v2'))){ if (groupCode && !groupOwner){ groupOwner = groupCode; await kvSet('groupOwner', groupCode); } await kvSet('v2', 1); }
   // Lien d'invitation : ?g=NOEL-XXXXXXXX
   const g = (params.get('g') || '').toUpperCase();
+  if (groupCode && space().group !== groupCode){ space().group = groupCode; saveSpaces(); }
   if (CONFIG && CODE_RE.test(g) && g !== groupCode){
-    if (!groupCode || confirm(`Rejoindre le groupe ${g} ? (tu quittes le groupe ${groupCode})`)){ groupCode = g; await kvSet('group', g); toast('Tu as rejoint le groupe de la famille ✅'); }
+    const other = spaces.find(x => x.group === g && x.id !== spaceId);
+    if (other) return goSpace(other.id);                    // ce Noël existe déjà ici : on y va
+    if (groupCode){                                         // ce Noël-ci est déjà dans un autre groupe : on en crée un nouveau
+      const id = uid(); spaces.push({id, name:'Noël ' + (spaces.length + 1), group:null}); return goSpace(id, g);
+    }
+    groupCode = g; await kvSet('group', g); space().group = g; saveSpaces(); toast('Tu as rejoint le groupe ✅');
   }
   if (g){ params.delete('g'); history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '')); }
-  render(); show(people.length || groupCode ? 'tickets' : 'groupe');
+  renderSpace(); render(); show(people.length || groupCode ? 'tickets' : 'groupe');
   if (groupCode) startSync();
   window.addEventListener('online', () => { if (groupCode && !S) startSync(); });
 })();

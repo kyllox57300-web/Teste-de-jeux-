@@ -83,6 +83,13 @@
   .names li.pair{background:#fbe9ea;border-color:#f1cfd2}
   .error{color:var(--red);font-weight:700;font-size:.9rem;margin-top:12px;text-align:center}
   .error:empty{display:none}
+  .draws{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:10px;scrollbar-width:none}
+  .draws::-webkit-scrollbar{display:none}
+  .draws button{flex:none;background:rgba(255,255,255,.1);color:var(--cream);border:2px solid rgba(255,255,255,.18);padding:10px 14px;border-radius:999px;font-size:.95rem;white-space:nowrap;min-height:44px}
+  .draws button.on{background:var(--gold);color:#3a2a07;border-color:var(--gold)}
+  .draws button.add{background:transparent;border-style:dashed}
+  .draw-tools{display:flex;justify-content:center;gap:4px;margin:-4px 0 12px}
+  .draw-tools .btn.ghost{color:#cfe1d6;font-size:.85rem;padding:6px 10px}
   .footer{text-align:center;margin-top:16px}
   .footer .btn.ghost{color:#cfe1d6}
 </style>
@@ -94,6 +101,15 @@
     <h1>🎄 Père Noël <span>secret</span></h1>
     <p>Chacun tire en cachette. Les noms restent tous sur la roue.</p>
   </header>
+
+  <!-- Choix du tirage (on peut en avoir plusieurs : famille, amis…) -->
+  <div id="drawBar">
+    <div class="draws" id="draws"></div>
+    <div class="draw-tools">
+      <button class="btn ghost" id="renameDraw">✏️ Renommer</button>
+      <button class="btn ghost" id="deleteDraw">🗑️ Supprimer ce tirage</button>
+    </div>
+  </div>
 
   <!-- Étape 1 : saisie des noms -->
   <section class="card" id="setup">
@@ -174,22 +190,74 @@
 
 <script>
 (function(){
-  const KEY = 'roue-noel-v1';
+  const KEY = 'roue-noel-v1';      // ancien format (un seul tirage), gardé tel quel
+  const KEY2 = 'roue-noel-v2';     // plusieurs tirages : {list:[{id, title, state}], cur}
   const COLORS = ['#c8323c','#2e7d4f','#e8b44a','#fff7e6'];
   const TEXT_ON = {'#c8323c':'#fff','#2e7d4f':'#fff','#e8b44a':'#3a2a07','#fff7e6':'#1f2a24'};
 
-  let state = { names: [], pairs: [], assign: null, drawn: [] };
+  const blank = () => ({ names: [], pairs: [], assign: null, drawn: [] });
+  let all = { list: [], cur: null };
+  let state = blank();
   let current = null, rotation = 0, spinning = false;
 
   const $ = id => document.getElementById(id);
 
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+  function save(){ try{ localStorage.setItem(KEY2, JSON.stringify(all)); }catch(e){} }
+  const clean = s => ({ names:s.names||[], pairs:s.pairs||[], assign:s.assign||null, drawn:s.drawn||[] });
   function load(){
     try{
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if(s && Array.isArray(s.names)) state = { names:s.names, pairs:s.pairs||[], assign:s.assign||null, drawn:s.drawn||[] };
+      const a = JSON.parse(localStorage.getItem(KEY2));
+      if(a && Array.isArray(a.list) && a.list.length){ all = a; a.list.forEach(d=>d.state=clean(d.state||{})); }
     }catch(e){}
+    if(!all.list.length){
+      // Premier passage avec plusieurs tirages : l'ancien tirage devient le premier
+      let old = null;
+      try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.names)) old = clean(s); }catch(e){}
+      all = { list:[{ id:'t1', title:'Tirage 1', state: old || blank() }], cur:'t1' };
+      save();
+    }
+    if(!all.list.some(d=>d.id===all.cur)) all.cur = all.list[0].id;
+    state = all.list.find(d=>d.id===all.cur).state;
   }
+
+  // --- Plusieurs tirages ---
+  const curDraw = () => all.list.find(d=>d.id===all.cur);
+  function renderDraws(){
+    const box=$('draws'); box.innerHTML='';
+    all.list.forEach(d=>{
+      const b=document.createElement('button'); b.type='button';
+      b.className = d.id===all.cur ? 'on' : '';
+      b.textContent='🎁 '+d.title; b.onclick=()=>switchTo(d.id);
+      box.appendChild(b);
+    });
+    const add=document.createElement('button'); add.type='button'; add.className='add'; add.textContent='＋ Nouveau tirage';
+    add.onclick=newDraw; box.appendChild(add);
+    $('deleteDraw').classList.toggle('hidden', all.list.length<2);
+    const on=box.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function switchTo(id){
+    if(spinning) return;
+    all.cur=id; state=curDraw().state; current=null; save();
+    renderDraws(); renderNames();
+    if(state.assign && state.names.length>=3){ drawWheel(); renderPick(); } else show('setup');
+  }
+  function newDraw(){
+    if(spinning) return;
+    const title=(prompt('Nom du nouveau tirage (ex. : Amis, Travail…)', 'Tirage '+(all.list.length+1))||'').trim();
+    if(!title) return;
+    const id='t'+Date.now().toString(36);
+    all.list.push({ id, title:title.slice(0,24), state:blank() });
+    switchTo(id);
+  }
+  $('renameDraw').onclick=()=>{
+    const d=curDraw(); const t=(prompt('Nouveau nom du tirage', d.title)||'').trim();
+    if(t){ d.title=t.slice(0,24); save(); renderDraws(); }
+  };
+  $('deleteDraw').onclick=()=>{
+    const d=curDraw(); if(all.list.length<2) return;
+    if(!confirm('Supprimer le tirage « '+d.title+' » ? Ses résultats seront perdus.')) return;
+    all.list=all.list.filter(x=>x!==d); switchTo(all.list[0].id);
+  };
 
   function rnd(k){ const r=new Uint32Array(1); crypto.getRandomValues(r); return r[0]%k; }
   function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -250,6 +318,7 @@
 
   function show(id){
     ['setup','pick','spin','done'].forEach(s=>$(s).classList.toggle('hidden', s!==id));
+    $('drawBar').classList.toggle('hidden', id==='spin');
     $('footer').classList.toggle('hidden', id==='setup');
     $('confirmBox').classList.remove('show');
   }
@@ -382,6 +451,7 @@
 
   // --- Démarrage ---
   load();
+  renderDraws();
   renderNames();
   if(state.assign && state.names.length>=3){ drawWheel(); renderPick(); } else show('setup');
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>{ if(state.assign) drawWheel(); });
