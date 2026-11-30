@@ -128,6 +128,7 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
     avec nombre (×3) et fourchette min–max par cadeau (l'appli propose combien viser, arrondi à 5 €, pour tenir le budget), « Acheté » = vrai prix ;
     repas de chaque Noël estimé (personnes × €/pers ÷ nb de familles), compté au max(estimation, part réelle) tant que
     « comptes finis » n'est pas coché. Ma part réelle lue dans la base locale de chaque Noël.
+    Carte « 📋 Récap » en bas (cadeaux, repas, total prévu, budget, reste) + envoi en texte.
   - Idées : lecture auto du montant sur la photo.
 
 ## À faire

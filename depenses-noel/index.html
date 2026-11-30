@@ -148,6 +148,14 @@
   .brow.done{background:#f4faf6;border-color:#cfe5d6}
   .tip{display:inline-block;background:#fff3d6;color:#8a5a00;border-radius:999px;padding:3px 10px;font-weight:800;font-size:.85rem;margin-top:6px}
   .qbtn{flex:none;width:44px;height:46px;border-radius:12px;background:#f3e9d7;font-size:1.3rem}
+  .rc h3{font-size:.95rem;font-weight:800;margin:12px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .rc h3:first-child{margin-top:0}
+  .rc .l{display:flex;gap:8px;padding:7px 0;border-bottom:1px dashed #e8dcc6;font-size:.95rem}
+  .rc .l span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .rc .l b{white-space:nowrap}
+  .rc .l em{font-style:normal;color:var(--muted);font-size:.8rem;font-weight:700;margin-left:4px}
+  .rc .t{display:flex;justify-content:space-between;padding:8px 0 0;font-weight:800;font-size:1.02rem}
+  .rc .t.big{font-size:1.15rem;border-top:2px solid var(--ink);margin-top:8px;padding-top:10px}
   .iacts{display:flex;gap:6px;flex:none}
   .iacts button{background:#f3e9d7;color:var(--ink);height:40px;min-width:40px;border-radius:10px;padding:0 10px;font-size:.88rem}
   .iacts button.buy{background:var(--green);color:#fff}
@@ -240,6 +248,11 @@
       <h2>🍽️ Repas et dépenses partagées</h2>
       <p class="hint">On ne connaît pas encore le prix ? Estime-le : nombre de personnes au repas × prix par personne. L'appli prend ta part (le total divisé entre les familles du Noël), puis le vrai montant quand les tickets arrivent.</p>
       <div id="bSpaces" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2>📋 Récap</h2>
+      <div id="bRecap"></div>
+      <button class="btn green full" id="shareRecap" style="margin-top:12px">📤 Envoyer le récap</button>
     </div>
   </section>
 
@@ -712,7 +725,7 @@ function suggest(items, avail){
   });
   return {out, sMin, sMax};
 }
-let budgetBusy = false, budgetAgain = false;
+let budgetBusy = false, budgetAgain = false, recapText = '';
 async function renderBudget(){
   if (budgetBusy){ budgetAgain = true; return; } budgetBusy = true;
   try {
@@ -785,6 +798,24 @@ async function renderBudget(){
         <label class="ck"><input type="checkbox" data-done="${esc(sp.id)}" ${cfg.done ? 'checked' : ''}> Les comptes sont finis (prendre le vrai montant)</label>
       </div>`;
     }).join('');
+    // 6) Récap
+    const lines = [];   // [section, label, montant, état]
+    todo.forEach(x => lines.push(['Cadeaux et achats', (qtyOf(x) > 1 ? qtyOf(x) + ' × ' : '') + (x.label || 'Achat'), sug[x.id] * qtyOf(x), qtyOf(x) > 1 ? `à acheter, ${euros(sug[x.id])} chacun` : 'à acheter']));
+    bought.slice().sort((p, q) => (p.label||'').localeCompare(q.label||'', 'fr', {numeric:true})).forEach(x => lines.push(['Cadeaux et achats', x.label || 'Achat', x.price, 'acheté ✅']));
+    rows.forEach(r => lines.push(['Repas', r.sp.name, r.counted, r.cfg.done ? 'réel ✅' : r.counted > r.real ? 'estimation' : 'selon les tickets']));
+    const giftsTot = lines.filter(l => l[0] !== 'Repas').reduce((a, l) => a + l[2], 0);
+    const mealTot = lines.filter(l => l[0] === 'Repas').reduce((a, l) => a + l[2], 0);
+    const sec = (name, tot) => { const ls = lines.filter(l => l[0] === name); return ls.length ? `<h3>${name}</h3>` + ls.map(l => `<div class="l"><span>${esc(l[1])}<em>${esc(l[3])}</em></span><b>${euros(l[2])}</b></div>`).join('') + `<div class="t"><span>Sous-total</span><span>${euros(tot)}</span></div>` : ''; };
+    $('#bRecap').innerHTML = !lines.length && !b.budget ? '<p class="hint">Remplis ton budget, tes cadeaux et tes repas : le récap apparaîtra ici.</p>' : `<div class="rc">
+      ${sec('Cadeaux et achats', giftsTot)}${sec('Repas', mealTot)}
+      <div class="t big"><span>Total prévu</span><span>${euros(totalPlan)}</span></div>
+      ${b.budget ? `<div class="t"><span>Mon budget</span><span>${euros(b.budget)}</span></div>
+      <div class="t" style="color:${left < 0 ? 'var(--red)' : 'var(--green)'}"><span>${left < 0 ? 'Il manque' : 'Il reste'}</span><span>${euros(Math.abs(left))}</span></div>` : ''}
+    </div>`;
+    recapText = '🐷 Mon budget de Noël\n' + ['Cadeaux et achats', 'Repas'].map(name => {
+      const ls = lines.filter(l => l[0] === name); if (!ls.length) return '';
+      return `\n${name === 'Repas' ? '🍽️' : '🎁'} ${name} :\n` + ls.map(l => `• ${l[1]} : ${euros(l[2])} (${l[3]})`).join('\n') + `\nSous-total : ${euros(name === 'Repas' ? mealTot : giftsTot)}\n`;
+    }).join('') + `\nTotal prévu : ${euros(totalPlan)}` + (b.budget ? `\nBudget : ${euros(b.budget)}\n${left < 0 ? 'Il manque' : 'Il reste'} : ${euros(Math.abs(left))}` : '');
     // Raccourcis d'ajout
     $('#iQuick').innerHTML = ['🎅 Père Noël secret', '👧 Cadeaux enfants', '🎁 Cadeau', '🎄 Déco', '🍾 Boissons'].map(q => `<button class="chip" data-q="${q}">${q}</button>`).join('');
   } finally {
@@ -792,6 +823,12 @@ async function renderBudget(){
     if (budgetAgain){ budgetAgain = false; renderBudget(); }
   }
 }
+$('#shareRecap').onclick = async () => {
+  const text = recapText.replace(/\u00a0/g, ' ');
+  if (navigator.share){ try { await navigator.share({text}); return; } catch(e){ if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Récap copié, colle-le dans un message'); }
+  catch(e){ prompt('Copie ce texte :', text); }
+};
 $('#bTotal').addEventListener('change', () => {
   const v = $('#bTotal').value.trim(); const b = getBudget();
   if (v && parseAmount(v) == null) return toast('Écris un montant (ex. : 500)');
