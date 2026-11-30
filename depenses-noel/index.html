@@ -126,19 +126,37 @@
   .space-item{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:14px;text-align:left;width:100%;font-size:1.05rem}
   .space-item.on{border-color:var(--green);background:#f4faf6}
   .space-item small{margin-left:auto;color:var(--muted);font-size:.8rem;font-weight:700}
-  .bbar{height:16px;border-radius:999px;background:#efe5d1;overflow:hidden;margin:10px 0 6px}
-  .bbar i{display:block;height:100%;border-radius:999px;transition:width .4s}
-  .bnums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+  .bbar{height:18px;border-radius:999px;background:#efe5d1;overflow:hidden;margin:10px 0 6px;display:flex}
+  .bbar i{display:block;height:100%;transition:width .4s}
+  .bbar i.real{background:var(--green)}
+  .bbar i.plan{background:repeating-linear-gradient(45deg,#e8b44a,#e8b44a 6px,#f1cd7d 6px,#f1cd7d 12px)}
+  .bbar.over i.real{background:var(--red)}
+  .blegend{display:flex;gap:14px;justify-content:center;font-size:.8rem;color:var(--muted);font-weight:700;margin-bottom:8px}
+  .blegend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+  .bnums{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
   .bnums div{background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:10px 4px}
   .bnums small{display:block;color:var(--muted);font-size:.78rem;font-weight:700}
-  .bnums b{font-size:1.05rem}
-  .bmsg{text-align:center;font-weight:800;margin-top:10px;border-radius:12px;padding:10px}
+  .bnums b{font-size:1.08rem}
+  .bmsg{font-weight:700;margin-top:10px;border-radius:12px;padding:12px;line-height:1.4;font-size:.95rem}
   .brow{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:12px;margin-bottom:8px;width:100%;text-align:left}
   .brow .mid{flex:1;min-width:0}
   .brow .mid b{display:block;overflow-wrap:anywhere}
-  .brow .mid small{color:var(--muted);font-size:.83rem}
-  .brow .amt{font-weight:800;white-space:nowrap}
-  .brow .x{background:#f3e9d7;color:var(--muted);width:38px;height:38px;border-radius:10px;flex:none}
+  .brow .mid small{display:block;color:var(--muted);font-size:.83rem;margin-top:2px}
+  .brow .amt{font-weight:800;white-space:nowrap;text-align:right}
+  .brow .amt small{display:block;font-size:.75rem;color:var(--muted);font-weight:700}
+  .brow.done{background:#f4faf6;border-color:#cfe5d6}
+  .tip{display:inline-block;background:#fff3d6;color:#8a5a00;border-radius:999px;padding:3px 10px;font-weight:800;font-size:.85rem;margin-top:6px}
+  .iacts{display:flex;gap:6px;flex:none}
+  .iacts button{background:#f3e9d7;color:var(--ink);height:40px;min-width:40px;border-radius:10px;padding:0 10px;font-size:.88rem}
+  .iacts button.buy{background:var(--green);color:#fff}
+  .noel{background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:12px;margin-bottom:10px}
+  .noel h3{font-size:1rem;font-weight:800;display:flex;align-items:center;gap:6px}
+  .noel h3 button{margin-left:auto;background:none;color:var(--muted);font-size:.82rem;text-decoration:underline;font-weight:700}
+  .noel .row input{padding:10px;text-align:center;font-size:1rem}
+  .noel .row .hint{flex:none}
+  .noel .res{margin-top:8px;font-size:.9rem;line-height:1.45}
+  .noel label.ck{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.9rem;font-weight:700;color:var(--muted)}
+  .noel label.ck input{width:22px;height:22px;accent-color:var(--green)}
   .split-note{font-size:.85rem;color:var(--muted);margin-top:6px}
 </style>
 </head>
@@ -191,24 +209,29 @@
     <div class="card">
       <h2>Mon budget de Noël 🐷</h2>
       <p class="hint">🔒 Personnel : il reste sur ce téléphone, personne d'autre ne le voit. Il compte tous tes Noël.</p>
-      <label class="lbl" for="bTotal">Mon budget total pour Noël</label>
-      <input inputmode="decimal" id="bTotal" class="amount-in" placeholder="Ex. : 600" autocomplete="off">
+      <label class="lbl" for="bTotal">Combien j'ai pour Noël en tout</label>
+      <input inputmode="decimal" id="bTotal" class="amount-in" placeholder="Ex. : 500" autocomplete="off">
       <div id="bSummary" style="margin-top:14px"></div>
     </div>
     <div class="card">
-      <h2>Ma part dans chaque Noël</h2>
-      <p class="hint">Ce que tu paies vraiment une fois que tout le monde s'est remboursé.</p>
-      <div id="bSpaces" style="margin-top:10px"></div>
+      <h2>🎁 Cadeaux et achats</h2>
+      <p class="hint">Mets une fourchette (ex. Père Noël secret : 50 à 100 €). L'appli te dit combien viser pour tenir ton budget. Quand c'est acheté, note le vrai prix.</p>
+      <div class="chips" id="iQuick" style="margin-top:10px"></div>
+      <input type="text" id="iLabel" placeholder="Quoi ? (ex. : cadeau Père Noël secret famille)" maxlength="50" autocomplete="off" style="margin-top:10px">
+      <div class="row" style="margin-top:8px">
+        <span class="hint" style="flex:none">De</span>
+        <input inputmode="decimal" id="iMin" placeholder="50 €" autocomplete="off" style="text-align:center">
+        <span class="hint" style="flex:none">à</span>
+        <input inputmode="decimal" id="iMax" placeholder="100 €" autocomplete="off" style="text-align:center">
+      </div>
+      <p class="hint" style="margin-top:4px;font-size:.82rem">Prix fixe ou déjà connu ? Remplis seulement la première case.</p>
+      <button class="btn full" id="iAdd" style="margin-top:10px">➕ Ajouter</button>
+      <div id="iList" style="margin-top:12px"></div>
     </div>
     <div class="card">
-      <h2>Mes achats perso 🎁</h2>
-      <p class="hint">Ce que tu achètes de ton côté, hors partage (cadeaux pour tes proches, déco…).</p>
-      <div class="row" style="margin-top:12px">
-        <input type="text" id="pLabel" placeholder="Quoi ? (ex. : cadeau Léa)" maxlength="40" autocomplete="off" style="flex:2">
-        <input inputmode="decimal" id="pAmount" placeholder="€" autocomplete="off" style="flex:1;text-align:center">
-      </div>
-      <button class="btn full" id="pAdd" style="margin-top:10px">➕ Ajouter</button>
-      <div id="pList" style="margin-top:12px"></div>
+      <h2>🍽️ Repas et dépenses partagées</h2>
+      <p class="hint">On ne connaît pas encore le prix ? Estime-le : nombre de personnes au repas × prix par personne. L'appli prend ta part (le total divisé entre les familles du Noël), puis le vrai montant quand les tickets arrivent.</p>
+      <div id="bSpaces" style="margin-top:10px"></div>
     </div>
   </section>
 
@@ -628,10 +651,19 @@ $('#shareMeal').onclick = async () => {
   catch(e){ prompt('Copie ce texte :', text); }
 };
 
-/* ---------- Mon budget (personnel, jamais envoyé en ligne) ---------- */
-const getBudget = () => lsGet('dn-budget', {budget:0, perso:[]});
+/* ---------- Mon budget (personnel, jamais envoyé en ligne) ----------
+   dn-budget = {budget, items:[{id,label,min,max,bought,price}], noels:{<idNoël>:{guests, ppp, done}}}
+   Logique : ce qui est acheté compte pour son vrai prix ; le repas compte pour le plus grand de l'estimation
+   et de ta part réelle (tant que les comptes ne sont pas finis) ; l'argent qui reste est réparti entre les
+   cadeaux pas encore achetés, dans leurs fourchettes. */
+function getBudget(){
+  const b = lsGet('dn-budget', {});
+  b.budget = b.budget || 0; b.items = b.items || []; b.noels = b.noels || {};
+  if (b.perso){ b.perso.forEach(x => b.items.push({id:x.id, label:x.label, min:x.amount, max:x.amount, bought:true, price:x.amount})); delete b.perso; lsSet('dn-budget', b); }
+  return b;
+}
 const setBudget = b => lsSet('dn-budget', b);
-// Lit les données d'un autre Noël rangé sur cet appareil
+const euros = c => fmt(c).replace(/,00(?= €)/, '');
 async function readSpace(id){
   if (id === spaceId) return {pAll:peopleAll, tks:tickets, meId:me};
   const d = await openDB(id);
@@ -640,78 +672,152 @@ async function readSpace(id){
   d.close();
   return {pAll: pAll || [], tks: tks || [], meId: meId || null};
 }
-// Ma part et ce que j'ai avancé dans un Noël (même calcul que le bilan)
+// Ma part, ce que j'ai avancé, et le nombre de familles d'un Noël (même calcul que le bilan)
 function partOf({pAll, tks, meId}){
   const res = id => { for (let i = 0; i < 6; i++){ const p = pAll.find(x => x.id === id); if (!p || !p.mergedInto) break; id = p.mergedInto; } return id; };
   const liveP = pAll.filter(p => !p.deleted), isLive = id => liveP.some(p => p.id === id);
   const m = meId ? res(meId) : null;
-  if (!m || !isLive(m)) return null;
-  let owe = 0, paid = 0;
+  const out = {fam: liveP.length, owe: 0, paid: 0, who: null, nT: tks.filter(t => !t.deleted).length};
+  if (!m || !isLive(m)) return out;
+  out.who = pAll.find(p => p.id === m).name;
   for (const t of tks){
     if (t.deleted) continue;
-    if (res(t.payer) === m) paid += t.amount;
+    if (res(t.payer) === m) out.paid += t.amount;
     const ids = (t.split && t.split.length ? t.split.map(res) : liveP.map(p => p.id)).filter((id, i, a) => isLive(id) && a.indexOf(id) === i);
     const k = ids.indexOf(m); if (k < 0) continue;
     const base = Math.floor(t.amount / ids.length), rest = t.amount - base * ids.length;
-    owe += base + (k < rest ? 1 : 0);
+    out.owe += base + (k < rest ? 1 : 0);
   }
-  return {owe, paid, who: pAll.find(p => p.id === m).name};
+  return out;
 }
-let budgetBusy = false;
+// Répartit l'argent disponible entre les cadeaux pas encore achetés, dans leurs fourchettes (arrondi à 5 €)
+function suggest(items, avail){
+  const sMin = items.reduce((a, x) => a + x.min, 0), sMax = items.reduce((a, x) => a + x.max, 0);
+  const k = sMax === sMin ? 1 : Math.max(0, Math.min(1, (avail - sMin) / (sMax - sMin)));
+  const out = {};
+  items.forEach(x => {
+    let v = x.min + (x.max - x.min) * k;
+    if (x.max > x.min){ v = Math.floor(v / 500) * 500; v = Math.max(x.min, Math.min(x.max, v)); }
+    out[x.id] = Math.round(v);
+  });
+  return {out, sMin, sMax};
+}
+let budgetBusy = false, budgetAgain = false;
 async function renderBudget(){
-  if (budgetBusy) return; budgetBusy = true;
+  if (budgetBusy){ budgetAgain = true; return; } budgetBusy = true;
   try {
     const b = getBudget();
-    if (document.activeElement !== $('#bTotal')) $('#bTotal').value = b.budget ? (b.budget/100).toFixed(2).replace('.', ',').replace(',00','') : '';
+    if (document.activeElement !== $('#bTotal')) $('#bTotal').value = b.budget ? String(b.budget/100).replace('.', ',') : '';
+    // 1) Les Noël : estimation du repas et part réelle
     const rows = [];
     for (const sp of spaces){
       let part = null; try { part = partOf(await readSpace(sp.id)); } catch(e){}
-      rows.push({sp, part});
+      const cfg = b.noels[sp.id] || {};
+      const est = cfg.guests && cfg.ppp && part && part.fam ? Math.round(cfg.guests * cfg.ppp / part.fam) : 0;
+      const real = part && part.who ? part.owe : 0;
+      const counted = cfg.done ? real : Math.max(est, real);
+      rows.push({sp, part, cfg, est, real, counted});
     }
-    const perso = b.perso.reduce((a, x) => a + x.amount, 0);
-    const shared = rows.reduce((a, r) => a + (r.part ? r.part.owe : 0), 0);
-    const spent = shared + perso, left = b.budget - spent;
-    const pct = b.budget ? Math.min(100, Math.round(spent / b.budget * 100)) : 0;
-    const col = !b.budget ? '#999' : pct >= 100 ? 'var(--red)' : pct >= 80 ? '#d08a1e' : 'var(--green)';
-    $('#bSummary').innerHTML = `
-      ${b.budget ? `<div class="bbar"><i style="width:${pct}%;background:${col}"></i></div>` : ''}
+    // 2) Les cadeaux
+    const bought = b.items.filter(x => x.bought), todo = b.items.filter(x => !x.bought);
+    const spentReal = rows.reduce((a, r) => a + r.real, 0) + bought.reduce((a, x) => a + x.price, 0);
+    const fixedPlan = rows.reduce((a, r) => a + (r.counted - r.real), 0);           // repas pas encore payés (estimation)
+    const avail = b.budget - spentReal - fixedPlan;                                  // ce qu'il reste pour les cadeaux à acheter
+    const {out: sug, sMin, sMax} = suggest(todo, avail);
+    const planGifts = todo.reduce((a, x) => a + sug[x.id], 0);
+    const planned = fixedPlan + planGifts, left = b.budget - spentReal - planned;
+    // 3) Résumé
+    const pc = v => b.budget ? Math.max(0, Math.min(100, v / b.budget * 100)) : 0;
+    let msg;
+    if (!b.budget) msg = ['#f3e9d7', 'var(--ink)', 'Écris au-dessus combien tu as pour Noël : l\'appli calculera combien mettre dans chaque cadeau.'];
+    else if (spentReal > b.budget) msg = ['#fbe9ea', 'var(--red)', `⚠️ Tu as déjà dépassé ton budget de ${euros(spentReal - b.budget)}.`];
+    else if (todo.length && avail < sMin) msg = ['#fbe9ea', 'var(--red)', `⚠️ Même en prenant le bas de chaque fourchette, il manque ${euros(sMin - avail)}. Baisse une fourchette, enlève un achat ou revois l'estimation du repas.`];
+    else if (todo.length && avail < sMax) msg = ['#fff3d6', '#8a5a00', `💡 Pour tenir ton budget, vise les montants proposés sur chaque cadeau (${euros(avail)} à répartir sur ${todo.length} achat${todo.length > 1 ? 's' : ''}).`];
+    else if (todo.length) msg = ['#e9f3ec', 'var(--green)', `👍 Tu peux viser le haut de tes fourchettes, et il te restera encore ${euros(left)}.`];
+    else if (left < 0) msg = ['#fbe9ea', 'var(--red)', `⚠️ Avec l'estimation du repas, tu dépasses de ${euros(-left)}.`];
+    else msg = ['#e9f3ec', 'var(--green)', `👍 Tout est prévu, il te reste ${euros(left)}.`];
+    $('#bSummary').innerHTML = (b.budget ? `
+      <div class="bbar ${spentReal > b.budget ? 'over' : ''}"><i class="real" style="width:${pc(spentReal)}%"></i><i class="plan" style="width:${pc(planned)}%"></i></div>
+      <div class="blegend"><span style="--c:var(--green)">Déjà payé</span><span style="--c:#e8b44a">Prévu</span><span style="--c:#efe5d1">Libre</span></div>` : '') + `
       <div class="bnums">
-        <div><small>Budget</small><b>${b.budget ? fmt(b.budget) : '—'}</b></div>
-        <div><small>Dépensé</small><b>${fmt(spent)}</b></div>
-        <div><small>${left < 0 ? 'Dépassé' : 'Reste'}</small><b style="color:${b.budget ? col : 'inherit'}">${b.budget ? fmt(Math.abs(left)) : '—'}</b></div>
+        <div><small>Mon budget</small><b>${b.budget ? euros(b.budget) : '—'}</b></div>
+        <div><small>Déjà payé</small><b>${euros(spentReal)}</b></div>
+        <div><small>Encore prévu</small><b>${euros(planned)}</b></div>
+        <div><small>${left < 0 ? 'Il manque' : 'Reste libre'}</small><b style="color:${!b.budget ? 'inherit' : left < 0 ? 'var(--red)' : 'var(--green)'}">${b.budget ? euros(Math.abs(left)) : '—'}</b></div>
       </div>
-      ${!b.budget ? '<p class="hint" style="margin-top:10px;text-align:center">Écris ton budget au-dessus pour voir ce qu\'il te reste.</p>'
-        : left < 0 ? `<div class="bmsg" style="background:#fbe9ea;color:var(--red)">⚠️ Budget dépassé de ${fmt(-left)}</div>`
-        : pct >= 80 ? `<div class="bmsg" style="background:#fff3d6;color:#8a5a00">Attention, tu as utilisé ${pct} % de ton budget</div>`
-        : `<div class="bmsg" style="background:#e9f3ec;color:var(--green)">👍 Tout va bien (${pct} % utilisé)</div>`}`;
-    $('#bSpaces').innerHTML = rows.map(({sp, part}) => `<button class="brow" data-gospace="${esc(sp.id)}">
-        <span class="mid"><b>🎄 ${esc(sp.name)}${sp.id === spaceId ? ' <small>(ici)</small>' : ''}</b>
-        <small>${part ? `${esc(part.who)} · tu as avancé ${fmt(part.paid)}` : 'Choisis « qui tu es » dans ce Noël (onglet Groupe)'}</small></span>
-        <span class="amt">${part ? fmt(part.owe) : '—'}</span></button>`).join('')
-      + (perso ? `<div class="brow"><span class="mid"><b>🎁 Achats perso</b></span><span class="amt">${fmt(perso)}</span></div>` : '');
-    $('#pList').innerHTML = b.perso.length ? b.perso.slice().reverse().map(x => `<div class="brow"><span class="mid"><b>${esc(x.label || 'Achat')}</b></span><span class="amt">${fmt(x.amount)}</span><button class="x" data-pdel="${esc(x.id)}" aria-label="Retirer">✕</button></div>`).join('') : '<p class="hint">Rien pour l\'instant.</p>';
-  } finally { budgetBusy = false; }
+      <div class="bmsg" style="background:${msg[0]};color:${msg[1]}">${msg[2]}</div>`;
+    // 4) Liste des cadeaux
+    const range = x => x.max > x.min ? `${euros(x.min)} à ${euros(x.max)}` : euros(x.min);
+    $('#iList').innerHTML = !b.items.length ? '<p class="hint">Rien pour l\'instant. Ajoute tes cadeaux (Père Noël secret, tes proches…).</p>' :
+      todo.map(x => `<div class="brow"><span class="mid"><b>${esc(x.label || 'Achat')}</b><small>Prévu : ${range(x)}</small>
+          ${b.budget && x.max > x.min ? `<span class="tip">💡 Vise ${euros(sug[x.id])}</span>` : ''}</span>
+          <span class="iacts"><button class="buy" data-ibuy="${esc(x.id)}">Acheté</button><button data-idel="${esc(x.id)}" aria-label="Retirer">✕</button></span></div>`).join('')
+      + bought.map(x => `<div class="brow done"><span class="mid"><b>✅ ${esc(x.label || 'Achat')}</b><small>${x.max > x.min || x.min !== x.price ? 'Prévu : ' + range(x) : 'Acheté'}</small></span>
+          <span class="amt">${euros(x.price)}</span>
+          <span class="iacts"><button data-iundo="${esc(x.id)}" aria-label="Pas encore acheté">↺</button><button data-idel="${esc(x.id)}" aria-label="Retirer">✕</button></span></div>`).join('');
+    // 5) Les Noël
+    $('#bSpaces').innerHTML = rows.map(({sp, part, cfg, est, real, counted}) => {
+      const fam = part ? part.fam : 0;
+      const total = cfg.guests && cfg.ppp ? cfg.guests * cfg.ppp : 0;
+      return `<div class="noel">
+        <h3>🎄 ${esc(sp.name)}${sp.id !== spaceId ? `<button data-gospace="${esc(sp.id)}">Ouvrir</button>` : ' <small style="color:var(--muted)">(ici)</small>'}</h3>
+        ${!part || !part.who ? '<p class="hint" style="margin-top:6px">Choisis « qui tu es » dans ce Noël (onglet Groupe) pour compter ta part.</p>' : ''}
+        <div class="row" style="margin-top:8px">
+          <input inputmode="numeric" data-guests="${esc(sp.id)}" value="${cfg.guests || ''}" placeholder="15" aria-label="Nombre de personnes au repas">
+          <span class="hint">pers. ×</span>
+          <input inputmode="decimal" data-ppp="${esc(sp.id)}" value="${cfg.ppp ? String(cfg.ppp/100).replace('.', ',') : ''}" placeholder="25 €" aria-label="Prix par personne">
+          <span class="hint">€/pers.</span>
+        </div>
+        <div class="res">
+          ${total ? `Repas ≈ <b>${euros(total)}</b> pour tous${fam ? `, divisé entre ${fam} famille${fam > 1 ? 's' : ''} → ta part ≈ <b>${euros(est)}</b>` : ''}<br>` : '<span class="hint">Ex. : 15 personnes × 25 € (≈ courses + boissons par personne).</span><br>'}
+          ${part && part.who ? `Déjà dans les tickets : ta part <b>${euros(real)}</b> (tu as avancé ${euros(part.paid)})<br>` : ''}
+          Compté dans ton budget : <b>${euros(counted)}</b>
+        </div>
+        <label class="ck"><input type="checkbox" data-done="${esc(sp.id)}" ${cfg.done ? 'checked' : ''}> Les comptes sont finis (prendre le vrai montant)</label>
+      </div>`;
+    }).join('');
+    // Raccourcis d'ajout
+    $('#iQuick').innerHTML = ['🎅 Père Noël secret', '👧 Cadeaux enfants', '🎁 Cadeau', '🎄 Déco', '🍾 Boissons'].map(q => `<button class="chip" data-q="${q}">${q}</button>`).join('');
+  } finally {
+    budgetBusy = false;
+    if (budgetAgain){ budgetAgain = false; renderBudget(); }
+  }
 }
 $('#bTotal').addEventListener('change', () => {
   const v = $('#bTotal').value.trim(); const b = getBudget();
-  if (v && parseAmount(v) == null) return toast('Écris un montant (ex. : 600)');
+  if (v && parseAmount(v) == null) return toast('Écris un montant (ex. : 500)');
   b.budget = v ? parseAmount(v) : 0; setBudget(b); renderBudget();
 });
 $('#bTotal').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bTotal').blur(); });
-$('#pAdd').onclick = () => {
-  const amount = parseAmount($('#pAmount').value);
-  if (!amount){ $('#pAmount').focus(); return toast('Écris le montant'); }
-  const b = getBudget(); b.perso.push({id:uid(), label:$('#pLabel').value.trim(), amount}); setBudget(b);
-  $('#pLabel').value = ''; $('#pAmount').value = ''; renderBudget(); toast('Ajouté à ton budget ✅');
+$('#iQuick').onclick = e => { const q = e.target.closest('[data-q]'); if (q){ $('#iLabel').value = q.dataset.q.replace(/^\S+\s/, ''); $('#iMin').focus(); } };
+$('#iAdd').onclick = () => {
+  const min = parseAmount($('#iMin').value), maxRaw = $('#iMax').value.trim(), max = maxRaw ? parseAmount(maxRaw) : min;
+  if (!min){ $('#iMin').focus(); return toast('Écris au moins un montant (ex. : 50)'); }
+  if (!max || max < min) return toast('Le 2e montant doit être plus grand que le 1er');
+  const b = getBudget(); b.items.push({id:uid(), label:$('#iLabel').value.trim(), min, max, bought:false, price:0}); setBudget(b);
+  $('#iLabel').value = ''; $('#iMin').value = ''; $('#iMax').value = ''; renderBudget(); toast('Ajouté ✅');
 };
-$('#pAmount').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pAdd').click(); });
-$('#pList').onclick = e => {
-  const x = e.target.closest('[data-pdel]'); if (!x) return;
-  const b = getBudget(); const it = b.perso.find(y => y.id === x.dataset.pdel);
-  if (!it || !confirm(`Retirer « ${it.label || 'Achat'} » (${fmt(it.amount)}) ?`)) return;
-  b.perso = b.perso.filter(y => y !== it); setBudget(b); renderBudget();
+$('#iMax').addEventListener('keydown', e => { if (e.key === 'Enter') $('#iAdd').click(); });
+$('#iList').onclick = e => {
+  const b = getBudget(), get = a => { const el = e.target.closest('[' + a + ']'); return el && b.items.find(x => x.id === el.getAttribute(a)); };
+  let x;
+  if ((x = get('data-ibuy'))){
+    const v = prompt(`Prix payé pour « ${x.label || 'cet achat'} » ?`, String((x.max > x.min ? x.min : x.max) / 100).replace('.', ','));
+    if (v === null) return; const price = parseAmount(v); if (!price) return toast('Écris le prix (ex. : 68,90)');
+    x.bought = true; x.price = price; setBudget(b); renderBudget(); toast('Noté ✅ Le reste est recalculé');
+  } else if ((x = get('data-iundo'))){ x.bought = false; x.price = 0; setBudget(b); renderBudget(); }
+  else if ((x = get('data-idel'))){ if (!confirm(`Retirer « ${x.label || 'cet achat'} » ?`)) return; b.items = b.items.filter(y => y !== x); setBudget(b); renderBudget(); }
 };
-$('#bSpaces').onclick = e => { const x = e.target.closest('[data-gospace]'); if (x && x.dataset.gospace !== spaceId) goSpace(x.dataset.gospace); };
+$('#bSpaces').addEventListener('change', e => {
+  const t = e.target, b = getBudget();
+  const id = t.dataset.guests || t.dataset.ppp || t.dataset.done; if (!id) return;
+  const c = b.noels[id] = b.noels[id] || {};
+  if (t.dataset.guests) c.guests = Math.max(0, parseInt(t.value, 10) || 0);
+  if (t.dataset.ppp) c.ppp = t.value.trim() ? (parseAmount(t.value) || 0) : 0;
+  if (t.dataset.done) c.done = t.checked;
+  setBudget(b); renderBudget();
+});
+$('#bSpaces').onclick = e => { const x = e.target.closest('[data-gospace]'); if (x) goSpace(x.dataset.gospace); };
 
 /* ---------- Navigation ---------- */
 function show(v){
