@@ -714,7 +714,9 @@ function partOf({pAll, tks, meId}){
 // Répartit l'argent disponible entre les cadeaux pas encore achetés, dans leurs fourchettes (arrondi à 5 €)
 const qtyOf = x => Math.max(1, x.qty || 1);
 function suggest(items, avail){
-  // montants par cadeau ; les totaux tiennent compte du nombre (x3…)
+  // Montants par cadeau ; les totaux tiennent compte du nombre (x3…).
+  // 1) même proportion de la fourchette pour tout le monde, arrondi à 5 € en dessous
+  // 2) ce qui reste est redonné aux cadeaux (par 5 €, puis par 1 €, puis les centimes) pour utiliser tout le budget
   const sMin = items.reduce((a, x) => a + x.min * qtyOf(x), 0), sMax = items.reduce((a, x) => a + x.max * qtyOf(x), 0);
   const k = sMax === sMin ? 1 : Math.max(0, Math.min(1, (avail - sMin) / (sMax - sMin)));
   const out = {};
@@ -723,6 +725,19 @@ function suggest(items, avail){
     if (x.max > x.min){ v = Math.floor(v / 500) * 500; v = Math.max(x.min, Math.min(x.max, v)); }
     out[x.id] = Math.round(v);
   });
+  let rest = Math.min(avail, sMax) - items.reduce((a, x) => a + out[x.id] * qtyOf(x), 0);
+  const fill = (x) => x.max > x.min ? (out[x.id] - x.min) / (x.max - x.min) : 1;
+  for (const step of [500, 100]){
+    let moved = true;
+    while (rest > 0 && moved){
+      moved = false;
+      for (const x of items.slice().sort((p, q) => fill(p) - fill(q))){
+        const cost = step * qtyOf(x);
+        if (out[x.id] + step <= x.max && cost <= rest){ out[x.id] += step; rest -= cost; moved = true; }
+      }
+    }
+  }
+  if (rest > 0){ const x = items.find(y => qtyOf(y) === 1 && out[y.id] + rest <= y.max); if (x){ out[x.id] += rest; rest = 0; } }
   return {out, sMin, sMax};
 }
 let budgetBusy = false, budgetAgain = false, recapText = '';
@@ -736,7 +751,7 @@ async function renderBudget(){
     for (const sp of spaces){
       let part = null; try { part = partOf(await readSpace(sp.id)); } catch(e){}
       const cfg = b.noels[sp.id] || {};
-      const est = cfg.guests && cfg.ppp && part && part.fam ? Math.round(cfg.guests * cfg.ppp / part.fam) : 0;
+      const est = cfg.guests && cfg.ppp && part && part.fam ? Math.ceil(cfg.guests * cfg.ppp / part.fam / 100) * 100 : 0;  // arrondi à l'euro au-dessus
       const real = part && part.who ? part.owe : 0;
       const counted = cfg.done ? real : Math.max(est, real);
       rows.push({sp, part, cfg, est, real, counted});
