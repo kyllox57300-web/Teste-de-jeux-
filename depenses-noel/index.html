@@ -147,6 +147,7 @@
   .brow .amt small{display:block;font-size:.75rem;color:var(--muted);font-weight:700}
   .brow.done{background:#f4faf6;border-color:#cfe5d6}
   .tip{display:inline-block;background:#fff3d6;color:#8a5a00;border-radius:999px;padding:3px 10px;font-weight:800;font-size:.85rem;margin-top:6px}
+  .qbtn{flex:none;width:44px;height:46px;border-radius:12px;background:#f3e9d7;font-size:1.3rem}
   .iacts{display:flex;gap:6px;flex:none}
   .iacts button{background:#f3e9d7;color:var(--ink);height:40px;min-width:40px;border-radius:10px;padding:0 10px;font-size:.88rem}
   .iacts button.buy{background:var(--green);color:#fff}
@@ -220,12 +221,18 @@
       <div class="chips" id="iQuick" style="margin-top:10px"></div>
       <input type="text" id="iLabel" placeholder="Quoi ? (ex. : cadeau Père Noël secret famille)" maxlength="50" autocomplete="off" style="margin-top:10px">
       <div class="row" style="margin-top:8px">
-        <span class="hint" style="flex:none">De</span>
+        <span class="hint" style="flex:none">Combien</span>
+        <button class="qbtn" type="button" id="iQm">−</button>
+        <input inputmode="numeric" id="iQty" value="1" autocomplete="off" style="text-align:center;width:52px;flex:none;padding:12px 4px">
+        <button class="qbtn" type="button" id="iQp">+</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="hint" style="flex:none" id="iDe">De</span>
         <input inputmode="decimal" id="iMin" placeholder="50 €" autocomplete="off" style="text-align:center">
         <span class="hint" style="flex:none">à</span>
         <input inputmode="decimal" id="iMax" placeholder="100 €" autocomplete="off" style="text-align:center">
       </div>
-      <p class="hint" style="margin-top:4px;font-size:.82rem">Prix fixe ou déjà connu ? Remplis seulement la première case.</p>
+      <p class="hint" style="margin-top:4px;font-size:.82rem">Le prix est <b>par cadeau</b>. Prix fixe ou déjà connu ? Remplis seulement la première case.</p>
       <button class="btn full" id="iAdd" style="margin-top:10px">➕ Ajouter</button>
       <div id="iList" style="margin-top:12px"></div>
     </div>
@@ -692,8 +699,10 @@ function partOf({pAll, tks, meId}){
   return out;
 }
 // Répartit l'argent disponible entre les cadeaux pas encore achetés, dans leurs fourchettes (arrondi à 5 €)
+const qtyOf = x => Math.max(1, x.qty || 1);
 function suggest(items, avail){
-  const sMin = items.reduce((a, x) => a + x.min, 0), sMax = items.reduce((a, x) => a + x.max, 0);
+  // montants par cadeau ; les totaux tiennent compte du nombre (x3…)
+  const sMin = items.reduce((a, x) => a + x.min * qtyOf(x), 0), sMax = items.reduce((a, x) => a + x.max * qtyOf(x), 0);
   const k = sMax === sMin ? 1 : Math.max(0, Math.min(1, (avail - sMin) / (sMax - sMin)));
   const out = {};
   items.forEach(x => {
@@ -725,7 +734,7 @@ async function renderBudget(){
     const fixedPlan = rows.reduce((a, r) => a + (r.counted - r.real), 0);           // repas pas encore payés (estimation)
     const avail = b.budget - spentReal - fixedPlan;                                  // ce qu'il reste pour les cadeaux à acheter
     const {out: sug, sMin, sMax} = suggest(todo, avail);
-    const planGifts = todo.reduce((a, x) => a + sug[x.id], 0);
+    const planGifts = todo.reduce((a, x) => a + sug[x.id] * qtyOf(x), 0);
     const planned = fixedPlan + planGifts, left = b.budget - spentReal - planned;
     // 3) Résumé
     const pc = v => b.budget ? Math.max(0, Math.min(100, v / b.budget * 100)) : 0;
@@ -747,12 +756,12 @@ async function renderBudget(){
       </div>
       <div class="bmsg" style="background:${msg[0]};color:${msg[1]}">${msg[2]}</div>`;
     // 4) Liste des cadeaux
-    const range = x => x.max > x.min ? `${euros(x.min)} à ${euros(x.max)}` : euros(x.min);
+    const range = x => (qtyOf(x) > 1 ? qtyOf(x) + ' × ' : '') + (x.max > x.min ? `${euros(x.min)} à ${euros(x.max)}` : euros(x.min)) + (qtyOf(x) > 1 ? ' chacun' : '');
     $('#iList').innerHTML = !b.items.length ? '<p class="hint">Rien pour l\'instant. Ajoute tes cadeaux (Père Noël secret, tes proches…).</p>' :
       todo.map(x => `<div class="brow"><span class="mid"><b>${esc(x.label || 'Achat')}</b><small>Prévu : ${range(x)}</small>
-          ${b.budget && x.max > x.min ? `<span class="tip">💡 Vise ${euros(sug[x.id])}</span>` : ''}</span>
-          <span class="iacts"><button class="buy" data-ibuy="${esc(x.id)}">Acheté</button><button data-idel="${esc(x.id)}" aria-label="Retirer">✕</button></span></div>`).join('')
-      + bought.map(x => `<div class="brow done"><span class="mid"><b>✅ ${esc(x.label || 'Achat')}</b><small>${x.max > x.min || x.min !== x.price ? 'Prévu : ' + range(x) : 'Acheté'}</small></span>
+          ${b.budget && x.max > x.min ? `<span class="tip">💡 Vise ${euros(sug[x.id])}${qtyOf(x) > 1 ? ` chacun (${euros(sug[x.id] * qtyOf(x))})` : ''}</span>` : ''}</span>
+          <span class="iacts"><button class="buy" data-ibuy="${esc(x.id)}">${qtyOf(x) > 1 ? '1 acheté' : 'Acheté'}</button><button data-idel="${esc(x.id)}" aria-label="Retirer">✕</button></span></div>`).join('')
+      + bought.slice().sort((p, q) => (p.label||'').localeCompare(q.label||'', 'fr', {numeric:true})).map(x => `<div class="brow done"><span class="mid"><b>✅ ${esc(x.label || 'Achat')}</b><small>${x.max > x.min || x.min !== x.price ? 'Prévu : ' + range(x) : 'Acheté'}</small></span>
           <span class="amt">${euros(x.price)}</span>
           <span class="iacts"><button data-iundo="${esc(x.id)}" aria-label="Pas encore acheté">↺</button><button data-idel="${esc(x.id)}" aria-label="Retirer">✕</button></span></div>`).join('');
     // 5) Les Noël
@@ -790,21 +799,34 @@ $('#bTotal').addEventListener('change', () => {
 });
 $('#bTotal').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bTotal').blur(); });
 $('#iQuick').onclick = e => { const q = e.target.closest('[data-q]'); if (q){ $('#iLabel').value = q.dataset.q.replace(/^\S+\s/, ''); $('#iMin').focus(); } };
+const getQty = () => Math.min(50, Math.max(1, parseInt($('#iQty').value, 10) || 1));
+function setQty(n){ $('#iQty').value = Math.min(50, Math.max(1, n)); $('#iDe').textContent = getQty() > 1 ? 'Chacun de' : 'De'; }
+$('#iQm').onclick = () => setQty(getQty() - 1);
+$('#iQp').onclick = () => setQty(getQty() + 1);
+$('#iQty').addEventListener('change', () => setQty(getQty()));
 $('#iAdd').onclick = () => {
   const min = parseAmount($('#iMin').value), maxRaw = $('#iMax').value.trim(), max = maxRaw ? parseAmount(maxRaw) : min;
   if (!min){ $('#iMin').focus(); return toast('Écris au moins un montant (ex. : 50)'); }
   if (!max || max < min) return toast('Le 2e montant doit être plus grand que le 1er');
-  const b = getBudget(); b.items.push({id:uid(), label:$('#iLabel').value.trim(), min, max, bought:false, price:0}); setBudget(b);
-  $('#iLabel').value = ''; $('#iMin').value = ''; $('#iMax').value = ''; renderBudget(); toast('Ajouté ✅');
+  const qty = getQty(), label = $('#iLabel').value.trim();
+  const b = getBudget(); b.items.push({id:uid(), label, min, max, qty, qtyTotal:qty, bought:false, price:0}); setBudget(b);
+  $('#iLabel').value = ''; $('#iMin').value = ''; $('#iMax').value = ''; setQty(1); renderBudget(); toast('Ajouté ✅');
 };
 $('#iMax').addEventListener('keydown', e => { if (e.key === 'Enter') $('#iAdd').click(); });
 $('#iList').onclick = e => {
   const b = getBudget(), get = a => { const el = e.target.closest('[' + a + ']'); return el && b.items.find(x => x.id === el.getAttribute(a)); };
   let x;
   if ((x = get('data-ibuy'))){
-    const v = prompt(`Prix payé pour « ${x.label || 'cet achat'} » ?`, String((x.max > x.min ? x.min : x.max) / 100).replace('.', ','));
+    const many = qtyOf(x) > 1;
+    const v = prompt(many ? `Prix payé pour 1 des cadeaux « ${x.label || 'cadeau'} » ?` : `Prix payé pour « ${x.label || 'cet achat'} » ?`, String((x.max > x.min ? x.min : x.max) / 100).replace('.', ','));
     if (v === null) return; const price = parseAmount(v); if (!price) return toast('Écris le prix (ex. : 68,90)');
-    x.bought = true; x.price = price; setBudget(b); renderBudget(); toast('Noté ✅ Le reste est recalculé');
+    if (many){
+      // on en sort un de la liste « à acheter » : il devient un achat fait
+      const tot = x.qtyTotal || qtyOf(x), n = tot - qtyOf(x) + 1;
+      b.items.push({id:uid(), label:`${x.label || 'Cadeau'} (${n}/${tot})`, min:x.min, max:x.max, qty:1, bought:true, price});
+      x.qty = qtyOf(x) - 1;
+    } else { x.bought = true; x.price = price; if ((x.qtyTotal || 1) > 1){ x.label = `${x.label || 'Cadeau'} (${x.qtyTotal}/${x.qtyTotal})`; x.qtyTotal = 1; } }
+    setBudget(b); renderBudget(); toast('Noté ✅ Le reste est recalculé');
   } else if ((x = get('data-iundo'))){ x.bought = false; x.price = 0; setBudget(b); renderBudget(); }
   else if ((x = get('data-idel'))){ if (!confirm(`Retirer « ${x.label || 'cet achat'} » ?`)) return; b.items = b.items.filter(y => y !== x); setBudget(b); renderBudget(); }
 };

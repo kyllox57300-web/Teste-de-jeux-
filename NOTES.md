@@ -125,7 +125,7 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
     `depenses-noel-<id>` ensuite) et son groupe. Liste dans localStorage `dn-spaces` / `dn-cur`. Un lien d'invitation
     d'un autre groupe crée un nouveau Noël (au lieu de quitter le groupe actuel) ; si le groupe est déjà là, on y va.
   - Onglet 🐷 Budget (30/11) : personnel, jamais envoyé en ligne (localStorage `dn-budget`). Budget total ; cadeaux/achats
-    avec fourchette min–max (l'appli propose combien viser, arrondi à 5 €, pour tenir le budget), « Acheté » = vrai prix ;
+    avec nombre (×3) et fourchette min–max par cadeau (l'appli propose combien viser, arrondi à 5 €, pour tenir le budget), « Acheté » = vrai prix ;
     repas de chaque Noël estimé (personnes × €/pers ÷ nb de familles), compté au max(estimation, part réelle) tant que
     « comptes finis » n'est pas coché. Ma part réelle lue dans la base locale de chaque Noël.
   - Idées : lecture auto du montant sur la photo.
