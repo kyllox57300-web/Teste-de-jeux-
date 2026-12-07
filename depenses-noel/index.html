@@ -504,12 +504,25 @@ function parseAmount(str){
   return c > 0 ? c : null;
 }
 // Part de chacun pour un ticket, en centimes exacts (les centimes en trop vont aux premiers)
-function shares(t){
-  const ids = (t.split && t.split.length ? t.split : people.map(p=>p.id)).filter(id => person(id));
-  const out = {}; if (!ids.length) return out;
-  const base = Math.floor(t.amount / ids.length); let rest = t.amount - base*ids.length;
-  ids.forEach(id => { out[id] = base + (rest > 0 ? 1 : 0); rest--; });
-  return out;
+// Parts de chacun sur l'ensemble des tickets, au centime près et équitable :
+// on additionne les parts exactes (ex. 6,7075 €), puis on arrondit une seule fois à la fin,
+// en donnant les centimes restants à ceux qui en étaient le plus proches.
+function splitAll(tks, liveIds, res){
+  res = res || (id => id);
+  const raw = {}, owe = {}; liveIds.forEach(id => { raw[id] = 0; owe[id] = 0; });
+  let total = 0;
+  for (const t of tks){
+    if (t.deleted) continue;
+    const ids = (t.split && t.split.length ? t.split.map(res) : liveIds).filter((id, i, a) => id in raw && a.indexOf(id) === i);
+    if (!ids.length) continue;
+    total += t.amount;
+    ids.forEach(id => raw[id] += t.amount / ids.length);
+  }
+  let given = 0;
+  liveIds.forEach(id => { owe[id] = Math.floor(raw[id] + 1e-7); given += owe[id]; });
+  const order = liveIds.slice().sort((a, b) => (raw[b] - owe[b]) - (raw[a] - owe[a]) || liveIds.indexOf(a) - liveIds.indexOf(b));
+  for (let i = 0; given < Math.round(total) && i < order.length; i++){ owe[order[i]]++; given++; }
+  return owe;
 }
 function compute(){
   const paid = {}, owe = {};
@@ -518,8 +531,8 @@ function compute(){
   live().forEach(t => {
     total += t.amount;
     if (paid[t.payer] !== undefined) paid[t.payer] += t.amount;
-    const sh = shares(t); for (const id in sh) owe[id] += sh[id];
   });
+  Object.assign(owe, splitAll(live(), people.map(p => p.id)));
   const bal = {}; people.forEach(p => bal[p.id] = paid[p.id] - owe[p.id]);
   // Remboursements : le moins de virements possible (méthode simple et fiable)
   const cred = people.filter(p => bal[p.id] > 0).map(p => ({id:p.id, v:bal[p.id]})).sort((a,b)=>b.v-a.v);
@@ -701,14 +714,8 @@ function partOf({pAll, tks, meId}){
   const out = {fam: liveP.length, owe: 0, paid: 0, who: null, nT: tks.filter(t => !t.deleted).length};
   if (!m || !isLive(m)) return out;
   out.who = pAll.find(p => p.id === m).name;
-  for (const t of tks){
-    if (t.deleted) continue;
-    if (res(t.payer) === m) out.paid += t.amount;
-    const ids = (t.split && t.split.length ? t.split.map(res) : liveP.map(p => p.id)).filter((id, i, a) => isLive(id) && a.indexOf(id) === i);
-    const k = ids.indexOf(m); if (k < 0) continue;
-    const base = Math.floor(t.amount / ids.length), rest = t.amount - base * ids.length;
-    out.owe += base + (k < rest ? 1 : 0);
-  }
+  for (const t of tks) if (!t.deleted && res(t.payer) === m) out.paid += t.amount;
+  out.owe = splitAll(tks, liveP.map(p => p.id), res)[m] || 0;   // même calcul que le bilan
   return out;
 }
 // Répartit l'argent disponible entre les cadeaux pas encore achetés, dans leurs fourchettes (arrondi à 5 €)
