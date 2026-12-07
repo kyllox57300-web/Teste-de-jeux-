@@ -47,18 +47,18 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{background:#fff;border:2px solid var(--line);padding:10px 14px;border-radius:999px;font-size:1rem;min-height:46px}
   .chip.on{background:var(--green);border-color:var(--green);color:#fff}
-  .people{list-style:none;display:grid;gap:8px;margin-top:12px}
+  .people{list-style:none;display:grid;gap:8px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
   .people li{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:8px 8px 8px 12px}
   .dot{width:30px;height:30px;min-width:30px;max-width:30px;border-radius:50%;flex:0 0 30px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:.9rem}
   .people li .pn{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
   .people li button{flex:none;background:#f3e9d7;color:var(--muted);width:40px;height:40px;border-radius:12px}
-  .tickets{display:grid;gap:10px}
-  .ticket{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid #efe5d1;border-radius:16px;padding:10px;text-align:left;width:100%}
+  .tickets{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+  .ticket{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid #efe5d1;border-radius:16px;padding:10px;text-align:left;width:100%;min-width:0;max-width:100%}
   .thumb{width:58px;height:58px;border-radius:12px;flex:none;background:#f3e9d7 center/cover no-repeat;display:grid;place-items:center;font-size:1.6rem}
   .ticket .mid{flex:1;min-width:0}
-  .ticket .mid b{display:block;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ticket .mid b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:1rem;line-height:1.25;overflow-wrap:anywhere}
   .ticket .mid small{color:var(--muted);font-size:.85rem}
-  .ticket .amt{font-weight:800;font-size:1.1rem;white-space:nowrap}
+  .ticket .amt{font-weight:800;font-size:1.1rem;white-space:nowrap;flex:none}
   .empty{text-align:center;padding:26px 10px;color:var(--muted)}
   .empty .big{font-size:3rem;display:block;margin-bottom:8px}
   .filter{margin-bottom:12px}
