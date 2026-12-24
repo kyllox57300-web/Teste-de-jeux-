@@ -148,6 +148,9 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
     au montant négatif, `payer` = celui qui a encaissé : le total et les parts baissent, et le bilan détaille dépenses − reçu.
   - Calculs vérifiés (24/12) : 60 000 cas au hasard comparés à un calcul séparé, aucune erreur (écart < 1 centime par personne).
     Alerte rouge dans le Bilan si un ticket dépend d'une personne retirée du groupe (`lostTickets`).
+  - Virements faits (24/12) : bouton « ✅ C'est fait » (montant modifiable) et « Annuler » dans le Bilan. Enregistré dans `tickets` avec un id
+    `vir-<de>-<à>-<n>` (payer = qui donne, split = [qui reçoit]) : hors total et hors parts, seul le solde bouge. Valident : celui qui
+    donne, celui qui reçoit, ou l'appareil créateur du groupe. Un ticket ajouté après → le reste dû est recalculé.
   - Idées : lecture auto du montant sur la photo.
 
 ## À faire

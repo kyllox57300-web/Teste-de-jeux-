@@ -73,6 +73,12 @@
   .transfer{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #efe5d1;border-radius:14px;padding:12px;margin-top:8px;font-weight:700;flex-wrap:wrap}
   .transfer .arrow{color:var(--muted)}
   .transfer .money{margin-left:auto;background:var(--gold);color:#3a2a07;border-radius:999px;padding:4px 12px;font-weight:800}
+  .done-btn{flex:1 0 100%;background:var(--green);color:#fff;padding:12px;min-height:46px}
+  .done-no{flex:1 0 100%;color:var(--muted);font-size:.82rem;font-weight:600}
+  .done-h{font-size:.95rem;font-weight:800;margin:16px 0 0;color:var(--muted)}
+  .transfer.paid{background:#f4faf6;border-color:#cfe5d6}
+  .transfer.paid span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+  .undo-btn{background:none;color:var(--muted);text-decoration:underline;padding:8px;min-height:40px;margin-left:auto}
   .ok{background:#e9f3ec;border:2px solid #cfe5d6;color:var(--green);border-radius:14px;padding:14px;font-weight:800;text-align:center;margin-top:8px}
   nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(10,30,22,.94);backdrop-filter:blur(8px);border-top:1px solid rgba(255,255,255,.1);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px}
   nav button{flex:1;max-width:110px;min-width:0;background:transparent;color:#b9cbbf;padding:8px 4px;border-radius:12px;font-size:.82rem;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -492,7 +498,11 @@ const CATS = [['apero','🥂','Apéro'],['entree','🥗','Entrée'],['plat','�
 const saveDishes = () => kvSet('dishes', dishes);
 let filterPayer = null, lastPayer = null, me = null;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
-const live = () => tickets.filter(t => !t.deleted);
+// Virement fait entre deux personnes : un ticket spécial dont l'id commence par « vir- » (payer donne à split[0]).
+// Le repère est dans l'id pour que les téléphones restés sur une ancienne version le gardent et comptent quand même juste.
+const isVir = t => String(t.id).startsWith('vir-');
+const live = () => tickets.filter(t => !t.deleted && !isVir(t));        // les dépenses
+const virs = () => tickets.filter(t => !t.deleted && isVir(t));         // les virements faits
 const person = id => people.find(p => p.id === id);
 const pname = id => (peopleAll.find(p => p.id === id) || {name:'?'}).name;
 function refreshPeople(){ people = peopleAll.filter(p => !p.deleted); }
@@ -518,7 +528,7 @@ function splitAll(tks, liveIds, res){
   const raw = {}, owe = {}; liveIds.forEach(id => { raw[id] = 0; owe[id] = 0; });
   let total = 0;
   for (const t of tks){
-    if (t.deleted) continue;
+    if (t.deleted || isVir(t)) continue;
     const ids = (t.split && t.split.length ? t.split.map(res) : liveIds).filter((id, i, a) => id in raw && a.indexOf(id) === i);
     if (!ids.length) continue;
     total += t.amount;
@@ -539,8 +549,23 @@ function compute(){
     if (paid[t.payer] !== undefined) paid[t.payer] += t.amount;
   });
   Object.assign(owe, splitAll(live(), people.map(p => p.id)));
-  const bal = {}; people.forEach(p => bal[p.id] = paid[p.id] - owe[p.id]);
-  // Remboursements : le moins de virements possible (méthode simple et fiable)
+  const gross = {}; people.forEach(p => gross[p.id] = paid[p.id] - owe[p.id]);
+  // Virements déjà faits : ils changent le solde, pas le total ni les parts
+  const bal = {...gross}, done = virs();
+  done.forEach(t => { if (t.payer in bal && t.split[0] in bal){ bal[t.payer] += t.amount; bal[t.split[0]] -= t.amount; } });
+  // On garde la liste prévue au départ et on enlève ce qui est fait, pour qu'elle ne change pas pendant que les gens paient.
+  // Si un virement fait ne colle plus à cette liste (ticket ajouté ou corrigé après), on recalcule avec ce qui reste dû.
+  let moves = settle(gross), fits = true;
+  done.forEach(t => {
+    if (!(t.payer in bal && t.split[0] in bal)) return;
+    const m = moves.find(x => x.from === t.payer && x.to === t.split[0]);
+    if (m && m.v >= t.amount) m.v -= t.amount; else fits = false;
+  });
+  moves = fits ? moves.filter(m => m.v > 0) : settle(bal);
+  return {paid, owe, bal, total, received, moves, done};
+}
+// Remboursements : le moins de virements possible (méthode simple et fiable)
+function settle(bal){
   const cred = people.filter(p => bal[p.id] > 0).map(p => ({id:p.id, v:bal[p.id]})).sort((a,b)=>b.v-a.v);
   const debt = people.filter(p => bal[p.id] < 0).map(p => ({id:p.id, v:-bal[p.id]})).sort((a,b)=>b.v-a.v);
   const moves = []; let i = 0, j = 0;
@@ -551,7 +576,7 @@ function compute(){
     if (debt[i].v === 0) i++;
     if (cred[j].v === 0) j++;
   }
-  return {paid, owe, bal, total, received, moves};
+  return moves;
 }
 
 /* ---------- Affichage ---------- */
@@ -595,7 +620,7 @@ function renderTickets(){
   }).join('');
 }
 // Tickets que le bilan ne peut pas compter juste : payeur retiré du groupe, ou partagés seulement avec des gens retirés
-const lostTickets = () => live().filter(t => !person(t.payer) || (t.split && t.split.length && !t.split.some(id => person(id))));
+const lostTickets = () => live().concat(virs()).filter(t => !person(t.payer) || (t.split && t.split.length && !t.split.some(id => person(id))));
 function renderBilan(c){
   if (!people.length){ $('#bilanTable').innerHTML = '<p class="hint">Ajoute d\'abord le groupe.</p>'; $('#transfers').innerHTML=''; return; }
   $('#bilanTable').innerHTML = `<table><thead><tr><th>Qui</th><th>A payé</th><th>Sa part</th><th>Solde</th></tr></thead><tbody>${
@@ -604,11 +629,42 @@ function renderBilan(c){
   }<tr><td class="name">Total</td><td><b>${fmt(c.total)}</b></td><td><b>${fmt(c.total)}</b></td><td></td></tr></tbody></table>${
     c.received ? `<p class="ro-note" style="margin-top:10px">💶 ${fmt(c.total + c.received)} de dépenses − ${fmt(c.received)} d'argent reçu = ${fmt(c.total)} à partager. L'argent reçu est enlevé de « A payé » pour celui qui l'a encaissé.</p>` : ''}`;
   const lost = lostTickets();
-  const warn = lost.length ? `<p class="bmsg" style="background:#fbe9ea;color:var(--red);margin:0 0 10px">⚠️ Attends avant de rembourser : ${lost.map(t => `« ${esc(t.desc || 'Ticket')} » (${fmt(t.amount)})`).join(', ')} dépend d'une personne retirée du groupe. Ouvre ce ticket et corrige « Payé par » ou « Partagé entre ».</p>` : '';
-  $('#transfers').innerHTML = warn + (!live().length ? '<p class="hint">Pas encore de dépense.</p>' :
-    !c.moves.length ? lost.length ? '' : '<div class="ok">🎉 Tout le monde est à égalité, personne ne doit rien !</div>' :
-    c.moves.map(m => `<div class="transfer">${dot(person(m.from))} ${esc(pname(m.from))} <span class="arrow">donne à</span> ${dot(person(m.to))} ${esc(pname(m.to))} <span class="money">${fmt(m.v)}</span></div>`).join(''));
+  const warn = lost.length ? `<p class="bmsg" style="background:#fbe9ea;color:var(--red);margin:0 0 10px">⚠️ Attends avant de rembourser : ${lost.map(t => `« ${esc(t.desc || 'Ticket')} » (${fmt(t.amount)})`).join(', ')} dépend d'une personne retirée du groupe. Ouvre ce ticket et corrige « Payé par » ou « Partagé entre » (ou annule le virement).</p>` : '';
+  $('#transfers').innerHTML = warn + (!live().length && !c.done.length ? '<p class="hint">Pas encore de dépense.</p>' :
+    !c.moves.length ? lost.length ? '' : '<div class="ok">🎉 ' + (c.done.length ? 'Tout est remboursé, plus personne ne doit rien !' : 'Tout le monde est à égalité, personne ne doit rien !') + '</div>' :
+    c.moves.map(m => `<div class="transfer">${dot(person(m.from))} ${esc(pname(m.from))} <span class="arrow">donne à</span> ${dot(person(m.to))} ${esc(pname(m.to))} <span class="money">${fmt(m.v)}</span>${canSettle(m.from, m.to) ? `<button class="done-btn" data-vfrom="${esc(m.from)}" data-vto="${esc(m.to)}" data-v="${m.v}">✅ C'est fait</button>`
+        : `<small class="done-no">🔒 ${esc(pname(m.from))} ou ${esc(pname(m.to))} valide quand c'est payé</small>`}</div>`).join(''))
+    + (c.done.length ? `<h3 class="done-h">Virements faits</h3>` + c.done.slice().sort((a,b) => b.updatedAt - a.updatedAt).map(t => `<div class="transfer paid"><span>✅ ${esc(pname(t.payer))} a donné à ${esc(pname(t.split[0]))}</span><span class="money">${fmt(t.amount)}</span>${
+        canSettle(t.payer, t.split[0]) || !person(t.payer) || !person(t.split[0]) ? `<button class="undo-btn" data-vundo="${esc(t.id)}">Annuler</button>` : ''}</div>`).join('')
+      + '<p class="hint" style="margin-top:8px">Le « Solde » du tableau tient compte de ces virements.</p>' : '');
 }
+// Valider ou annuler un virement : celui qui donne, celui qui reçoit, ou l'appareil qui a créé le groupe
+const canSettle = (from, to) => !myId() || myId() === from || myId() === to || !groupCode || groupOwner === groupCode;
+$('#transfers').onclick = async e => {
+  const ok = e.target.closest('[data-vfrom]'), un = e.target.closest('[data-vundo]');
+  if (!ok && !un) return;
+  if (!myId()) return askMe();
+  if (ok){
+    const {vfrom:from, vto:to} = ok.dataset, due = +ok.dataset.v;
+    if (!canSettle(from, to)) return toast('Seules les personnes concernées peuvent valider');
+    const v = prompt(`${pname(from)} a donné combien à ${pname(to)} ?\n(OK si c'est bien ce montant)`, (due/100).toFixed(2).replace('.', ','));
+    if (v === null) return;
+    const amount = parseAmount(v); if (!amount) return toast('Écris le montant (ex. : 24,90)');
+    // Même virement validé sur deux téléphones en même temps = même id, donc compté une seule fois
+    const pre = `vir-${from}-${to}-`, id = pre + tickets.filter(t => String(t.id).startsWith(pre)).length;
+    if (tickets.some(t => t.id === id)) return;
+    const t = {id, amount, payer:from, split:[to], desc:'Virement de remboursement', date:new Date().toISOString().slice(0,10),
+      by:myId(), photo:null, photoAt:0, havePhotoAt:0, photoPushedAt:0, updatedAt:Date.now(), deleted:false};
+    try { await tPut(t); } catch(err){ return toast('Erreur d\'enregistrement (mémoire pleine ?)'); }
+    if (!tickets.some(x => x.id === id)) tickets.push(t);
+    render(); toast('Virement validé ✅'); pushTicket(t);
+  } else {
+    const t = tickets.find(x => x.id === un.dataset.vundo);
+    if (!t || !confirm(`Annuler ce virement de ${fmt(t.amount)} ? Il sera de nouveau à payer.`)) return;
+    Object.assign(t, {deleted:true, updatedAt:Date.now()});
+    await tPut(t); render(); toast('Virement annulé'); pushTicket(t);
+  }
+};
 function renderMe(){
   $('#meBox').hidden = !people.length;
   $('#meChips').innerHTML = people.map(p => `<button class="chip ${myId()===p.id?'on':''}" data-me="${esc(p.id)}">${esc(p.name)}</button>`).join('');
@@ -722,10 +778,10 @@ function partOf({pAll, tks, meId}){
   const res = id => { for (let i = 0; i < 6; i++){ const p = pAll.find(x => x.id === id); if (!p || !p.mergedInto) break; id = p.mergedInto; } return id; };
   const liveP = pAll.filter(p => !p.deleted), isLive = id => liveP.some(p => p.id === id);
   const m = meId ? res(meId) : null;
-  const out = {fam: liveP.length, owe: 0, paid: 0, who: null, nT: tks.filter(t => !t.deleted).length};
+  const out = {fam: liveP.length, owe: 0, paid: 0, who: null, nT: tks.filter(t => !t.deleted && !isVir(t)).length};
   if (!m || !isLive(m)) return out;
   out.who = pAll.find(p => p.id === m).name;
-  for (const t of tks) if (!t.deleted && res(t.payer) === m) out.paid += t.amount;
+  for (const t of tks) if (!t.deleted && !isVir(t) && res(t.payer) === m) out.paid += t.amount;
   out.owe = splitAll(tks, liveP.map(p => p.id), res)[m] || 0;   // même calcul que le bilan
   return out;
 }
@@ -943,6 +999,7 @@ $('#people').onclick = async e => {
   }
   if (del){
     const id = del.dataset.del;
+    if (virs().some(t => t.payer === id || t.split[0] === id)) return toast('Impossible : cette personne a un virement validé dans le Bilan.');
     if (live().some(t => t.payer === id)) return toast('Impossible : cette personne a des tickets. Supprime-les d\'abord.');
     if (!confirm(`Retirer ${pname(id)} du groupe ?`)) return;
     const p = person(id); p.deleted = true; p.updatedAt = Date.now();
@@ -1353,6 +1410,7 @@ function bilanText(){
   if (lostTickets().length) s += '\n⚠️ Bilan à corriger : un ticket dépend d\'une personne retirée du groupe.\n';
   s += '\n🤝 Pour être quittes :\n';
   s += c.moves.length ? c.moves.map(m => `• ${pname(m.from)} donne ${fmt(m.v)} à ${pname(m.to)}`).join('\n') : '• Personne ne doit rien 🎉';
+  if (c.done.length) s += '\n\n✅ Virements faits :\n' + c.done.map(t => `• ${pname(t.payer)} a donné ${fmt(t.amount)} à ${pname(t.split[0])}`).join('\n');
   return s;
 }
 $('#shareBilan').onclick = async () => {
@@ -1400,11 +1458,11 @@ $('#importFile').onchange = async e => {
   toast(added || updated ? `${added} ticket${added>1?'s':''} ajouté${added>1?'s':''}${updated?`, ${updated} mis à jour`:''} ✅` : 'Rien de nouveau, tout était déjà là');
 };
 $('#resetBtn').onclick = async () => {
-  if (!live().length) return toast('Il n\'y a aucun ticket');
+  if (!live().length && !virs().length) return toast('Il n\'y a aucun ticket');
   const who = groupCode ? 'pour TOUT le groupe' : 'de cet appareil';
   if (!confirm(`Effacer TOUS les tickets ${who} ? (les personnes sont gardées)`)) return;
   if (!confirm('Sûr ? On ne pourra pas les récupérer.')) return;
-  for (const t of live()){
+  for (const t of live().concat(virs())){
     Object.assign(t, {deleted:true, photo:null, photoAt:0, havePhotoAt:0, updatedAt:Date.now()});
     dropURL(t.id); await tPut(t); pushTicket(t);
   }
