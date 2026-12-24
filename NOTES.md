@@ -14,6 +14,14 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
 
 ## Jeux
 
+- `tintamare/` : **Tintamare**, jeu incrémental musical en portrait (créé le 24/12/2026). Un nuage pleut, les gouttes rebondissent sur des
+  plantes-instruments (glisser = déplacer, toucher une feuille = incliner, poser sur une jumelle = fusion). Prompt de départ : `PROMPT.md`.
+  - Code dans `source/` : `core.js` (règles, sans affichage), `art.js` (dessins), `audio.js`, `main.js` (doigt, menus), `style.css`, `page.html`.
+    Après une modif : `node tintamare/source/build.mjs` → réécrit `index.html` (fichier unique). PWA hors ligne (`sw.js`).
+  - Équilibrage : `node tintamare/source/sim.js 5 1` (vallées, parties, heures max). Robot : ~1 h pour les 5 vallées (5, 6, 9, 15-23, 16 min),
+    sans doute 2 à 3 h pour un humain, puis cycles plus durs.
+  - Fait : 5 vallées × 8 pousses, 7 plantes, 7 améliorations, 8 bonus de perles, 24 exploits, martin-pêcheur, gains hors ligne, code de sauvegarde.
+  - Reste : essai sur un vrai téléphone (son, fluidité, rythme de progression).
 - `brumeterre/` : **Brumeterre**, roguelite d'action en portrait à un pouce (créé le 23/11/2026). PWA : installable, plein écran,
   marche hors ligne (`sw.js`, `manifest.webmanifest`, `icons/`). Tout est dessiné et composé en code (Canvas 2D + Web Audio).
   - Code dans `brumeterre/js/` : `data_*.js` (contenu), `engine.js` + `weapons.js` (combat, sans DOM), `run.js` (expédition),
@@ -137,4 +145,5 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
 
 ## À faire
 
+- Tintamare : retours de l'utilisateur après essai sur téléphone.
 - Brumeterre : retours de l'utilisateur après test sur téléphone.
