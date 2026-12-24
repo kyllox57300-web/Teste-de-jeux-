@@ -14,6 +14,13 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
 
 ## Jeux
 
+- `pulls-moches/` : **Pulls Moches**, jeu de soirée de Noël (créé le 24/12/2026), 2 à 12 joueurs sur un seul téléphone. Chaque mini-jeu gagné
+  tricote le pull du joueur ; à la fin, Pull d'Or pour le premier et gage pour le dernier. Tout est dessiné en mailles.
+  - Code dans `source/` : `tricot.js` (dessin en mailles, pulls, alphabet), `audio.js`, `textes.js` (quiz, mimes, thèmes, gages : faciles à compléter),
+    `base.js` (outils), `jeux.js` (12 mini-jeux), `main.js` (déroulé). Après une modif : `node pulls-moches/source/build.mjs`.
+  - 4 mini-jeux chacun son tour (pile, mites, chrono, traîneau), 3 duels (hockey, laine, ho ho ho), 5 tous ensemble (quiz, tricot mystère, dinde, mime, qui de nous).
+  - Rien dans les textes ne casse la magie du Père Noël pour les enfants : garder cette règle.
+  - Testé avec un robot (2, 5 et 12 joueurs). Reste : essai sur un vrai téléphone (son, plusieurs doigts, difficulté). Pas de mode hors ligne.
 - `tintamare/` : **Tintamare**, jeu incrémental musical en portrait (créé le 24/12/2026). Un nuage pleut, les gouttes rebondissent sur des
   plantes-instruments (glisser = déplacer, toucher une feuille = incliner, poser sur une jumelle = fusion). Prompt de départ : `PROMPT.md`.
   - Code dans `source/` : `core.js` (règles, sans affichage), `art.js` (dessins), `audio.js`, `main.js` (doigt, menus), `style.css`, `page.html`.
@@ -145,5 +152,6 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
 
 ## À faire
 
+- Pulls Moches : retours de l'utilisateur après la soirée du 24/12.
 - Tintamare : retours de l'utilisateur après essai sur téléphone.
 - Brumeterre : retours de l'utilisateur après test sur téléphone.
