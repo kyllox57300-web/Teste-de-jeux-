@@ -131,6 +131,8 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
     Carte « 📋 Récap » en bas (cadeaux, repas, total prévu, budget, reste) + envoi en texte.
   - Argent reçu (24/12) : dans « Ajouter un ticket », choix « 💶 Argent reçu » (ex. des amis donnent 50 €). Enregistré comme un ticket
     au montant négatif, `payer` = celui qui a encaissé : le total et les parts baissent, et le bilan détaille dépenses − reçu.
+  - Calculs vérifiés (24/12) : 60 000 cas au hasard comparés à un calcul séparé, aucune erreur (écart < 1 centime par personne).
+    Alerte rouge dans le Bilan si un ticket dépend d'une personne retirée du groupe (`lostTickets`).
   - Idées : lecture auto du montant sur la photo.
 
 ## À faire

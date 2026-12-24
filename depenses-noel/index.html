@@ -594,6 +594,8 @@ function renderTickets(){
       <span class="amt ${t.amount<0?'pos':''}">${fmt(t.amount)}</span></button>`;
   }).join('');
 }
+// Tickets que le bilan ne peut pas compter juste : payeur retiré du groupe, ou partagés seulement avec des gens retirés
+const lostTickets = () => live().filter(t => !person(t.payer) || (t.split && t.split.length && !t.split.some(id => person(id))));
 function renderBilan(c){
   if (!people.length){ $('#bilanTable').innerHTML = '<p class="hint">Ajoute d\'abord le groupe.</p>'; $('#transfers').innerHTML=''; return; }
   $('#bilanTable').innerHTML = `<table><thead><tr><th>Qui</th><th>A payé</th><th>Sa part</th><th>Solde</th></tr></thead><tbody>${
@@ -601,9 +603,11 @@ function renderBilan(c){
       return `<tr><td class="name">${esc(p.name)}</td><td>${fmt(c.paid[p.id])}</td><td>${fmt(c.owe[p.id])}</td><td class="${b>0?'pos':b<0?'neg':''}">${b>0?'+':''}${fmt(b)}</td></tr>`;}).join('')
   }<tr><td class="name">Total</td><td><b>${fmt(c.total)}</b></td><td><b>${fmt(c.total)}</b></td><td></td></tr></tbody></table>${
     c.received ? `<p class="ro-note" style="margin-top:10px">💶 ${fmt(c.total + c.received)} de dépenses − ${fmt(c.received)} d'argent reçu = ${fmt(c.total)} à partager. L'argent reçu est enlevé de « A payé » pour celui qui l'a encaissé.</p>` : ''}`;
-  $('#transfers').innerHTML = !live().length ? '<p class="hint">Pas encore de dépense.</p>' :
-    !c.moves.length ? '<div class="ok">🎉 Tout le monde est à égalité, personne ne doit rien !</div>' :
-    c.moves.map(m => `<div class="transfer">${dot(person(m.from))} ${esc(pname(m.from))} <span class="arrow">donne à</span> ${dot(person(m.to))} ${esc(pname(m.to))} <span class="money">${fmt(m.v)}</span></div>`).join('');
+  const lost = lostTickets();
+  const warn = lost.length ? `<p class="bmsg" style="background:#fbe9ea;color:var(--red);margin:0 0 10px">⚠️ Attends avant de rembourser : ${lost.map(t => `« ${esc(t.desc || 'Ticket')} » (${fmt(t.amount)})`).join(', ')} dépend d'une personne retirée du groupe. Ouvre ce ticket et corrige « Payé par » ou « Partagé entre ».</p>` : '';
+  $('#transfers').innerHTML = warn + (!live().length ? '<p class="hint">Pas encore de dépense.</p>' :
+    !c.moves.length ? lost.length ? '' : '<div class="ok">🎉 Tout le monde est à égalité, personne ne doit rien !</div>' :
+    c.moves.map(m => `<div class="transfer">${dot(person(m.from))} ${esc(pname(m.from))} <span class="arrow">donne à</span> ${dot(person(m.to))} ${esc(pname(m.to))} <span class="money">${fmt(m.v)}</span></div>`).join(''));
 }
 function renderMe(){
   $('#meBox').hidden = !people.length;
@@ -1346,6 +1350,7 @@ function bilanText(){
   const c = compute();
   let s = `🎄 Dépenses de Noël — total ${fmt(c.total)}\n${c.received ? `(${fmt(c.total + c.received)} de dépenses − ${fmt(c.received)} d'argent reçu)\n` : ''}\n`;
   people.forEach(p => s += `• ${p.name} : a payé ${fmt(c.paid[p.id])}, sa part ${fmt(c.owe[p.id])}\n`);
+  if (lostTickets().length) s += '\n⚠️ Bilan à corriger : un ticket dépend d\'une personne retirée du groupe.\n';
   s += '\n🤝 Pour être quittes :\n';
   s += c.moves.length ? c.moves.map(m => `• ${pname(m.from)} donne ${fmt(m.v)} à ${pname(m.to)}`).join('\n') : '• Personne ne doit rien 🎉';
   return s;
