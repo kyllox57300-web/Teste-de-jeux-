@@ -129,6 +129,8 @@ Où on en est, jeu par jeu. Mis à jour à la fin de chaque séance.
     repas de chaque Noël estimé (personnes × €/pers ÷ nb de familles), compté au max(estimation, part réelle) tant que
     « comptes finis » n'est pas coché. Ma part réelle lue dans la base locale de chaque Noël.
     Carte « 📋 Récap » en bas (cadeaux, repas, total prévu, budget, reste) + envoi en texte.
+  - Argent reçu (24/12) : dans « Ajouter un ticket », choix « 💶 Argent reçu » (ex. des amis donnent 50 €). Enregistré comme un ticket
+    au montant négatif, `payer` = celui qui a encaissé : le total et les parts baissent, et le bilan détaille dépenses − reçu.
   - Idées : lecture auto du montant sur la photo.
 
 ## À faire

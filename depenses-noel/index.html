@@ -94,6 +94,7 @@
   .preview img{width:100%;max-height:300px;object-fit:contain;background:#222;border-radius:14px;display:block}
   .preview button{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;padding:8px 12px;border-radius:10px;font-size:.9rem}
   .amount-in{font-size:1.6rem!important;font-weight:800;text-align:center}
+  .kind .chip{flex:1}
   .viewer{position:fixed;inset:0;z-index:20;background:#000;display:none;flex-direction:column}
   .viewer.show{display:flex}
   .viewer .vbar{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff;gap:8px}
@@ -330,7 +331,12 @@
     <div class="top"><h2 id="sheetTitle" style="margin:0">Nouveau ticket</h2><button id="sheetClose">✕</button></div>
 
     <p class="ro-note" id="roNote" hidden></p>
-    <label class="lbl">Photo du ticket</label>
+    <div class="chips kind" id="fKind">
+      <button class="chip" data-k="out">🧾 Dépense</button>
+      <button class="chip" data-k="in">💶 Argent reçu</button>
+    </div>
+    <p class="hint" id="kindHint" style="margin-top:8px" hidden>Des amis ou des invités ont donné de l'argent ? Il est retiré du total, et la part de chacun baisse.</p>
+    <label class="lbl" id="photoLbl">Photo du ticket</label>
     <div class="photo-zone" id="photoZone">
       <label><span class="i">📷</span>Prendre en photo<input type="file" accept="image/*" capture="environment" id="camIn"></label>
     </div>
@@ -341,16 +347,16 @@
     <label class="lbl" for="fAmount">Montant</label>
     <input inputmode="decimal" id="fAmount" class="amount-in" placeholder="0,00 €" autocomplete="off">
 
-    <label class="lbl">Payé par</label>
+    <label class="lbl" id="payerLbl">Payé par</label>
     <div class="chips" id="fPayer"></div>
 
-    <label class="lbl" for="fDesc">C'est quoi ? <span style="color:var(--muted);font-weight:600">(magasin, cadeau…)</span></label>
+    <label class="lbl" for="fDesc" id="descLbl">C'est quoi ? <span style="color:var(--muted);font-weight:600">(magasin, cadeau…)</span></label>
     <input type="text" id="fDesc" placeholder="Ex. : Carrefour, courses du réveillon" maxlength="60">
 
     <label class="lbl" for="fDate">Date</label>
     <input type="date" id="fDate">
 
-    <label class="lbl">Partagé entre</label>
+    <label class="lbl" id="splitLbl">Partagé entre</label>
     <div class="chips" id="fSplit"></div>
     <p class="split-note" id="splitNote"></p>
 
@@ -477,7 +483,7 @@ const tPut = t => tx('tickets','readwrite', s => s.put(t));
 
 /* ---------- État ----------
    personne : {id, name, color, updatedAt, deleted}
-   ticket   : {id, amount (centimes), payer, desc, date, split:[ids] ([] = tout le monde),
+   ticket   : {id, amount (centimes ; négatif = argent reçu, payer = celui qui l'a encaissé), payer, desc, date, split:[ids] ([] = tout le monde),
                updatedAt, deleted, photoAt (0 = pas de photo), photo: Blob (local), havePhotoAt, photoPushedAt} */
 let peopleAll = [], people = [];
 let tickets = [];
@@ -527,9 +533,9 @@ function splitAll(tks, liveIds, res){
 function compute(){
   const paid = {}, owe = {};
   people.forEach(p => { paid[p.id] = 0; owe[p.id] = 0; });
-  let total = 0;
+  let total = 0, received = 0;
   live().forEach(t => {
-    total += t.amount;
+    total += t.amount; if (t.amount < 0) received -= t.amount;
     if (paid[t.payer] !== undefined) paid[t.payer] += t.amount;
   });
   Object.assign(owe, splitAll(live(), people.map(p => p.id)));
@@ -545,7 +551,7 @@ function compute(){
     if (debt[i].v === 0) i++;
     if (cred[j].v === 0) j++;
   }
-  return {paid, owe, bal, total, moves};
+  return {paid, owe, bal, total, received, moves};
 }
 
 /* ---------- Affichage ---------- */
@@ -583,9 +589,9 @@ function renderTickets(){
     const d = t.date ? new Date(t.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : '';
     const sp = t.split && t.split.length && t.split.length < people.length ? ' · pour ' + t.split.map(pname).join(', ') : '';
     return `<button class="ticket" data-id="${esc(t.id)}">
-      <span class="thumb" style="${u?`background-image:url('${u}')`:''}">${u?'':waiting?'⏳':'🧾'}</span>
-      <span class="mid"><b>${esc(t.desc || 'Ticket')}${myId() && !canEdit(t) ? '<span class="lock">🔒</span>' : ''}</b><small>${esc(pname(t.payer))}${d?' · '+d:''}${esc(sp)}</small></span>
-      <span class="amt">${fmt(t.amount)}</span></button>`;
+      <span class="thumb" style="${u?`background-image:url('${u}')`:''}">${u?'':waiting?'⏳':t.amount<0?'💶':'🧾'}</span>
+      <span class="mid"><b>${esc(t.desc || (t.amount < 0 ? 'Argent reçu' : 'Ticket'))}${myId() && !canEdit(t) ? '<span class="lock">🔒</span>' : ''}</b><small>${t.amount < 0 ? 'reçu par ' : ''}${esc(pname(t.payer))}${d?' · '+d:''}${esc(sp)}</small></span>
+      <span class="amt ${t.amount<0?'pos':''}">${fmt(t.amount)}</span></button>`;
   }).join('');
 }
 function renderBilan(c){
@@ -593,8 +599,9 @@ function renderBilan(c){
   $('#bilanTable').innerHTML = `<table><thead><tr><th>Qui</th><th>A payé</th><th>Sa part</th><th>Solde</th></tr></thead><tbody>${
     people.map(p => { const b = c.bal[p.id];
       return `<tr><td class="name">${esc(p.name)}</td><td>${fmt(c.paid[p.id])}</td><td>${fmt(c.owe[p.id])}</td><td class="${b>0?'pos':b<0?'neg':''}">${b>0?'+':''}${fmt(b)}</td></tr>`;}).join('')
-  }<tr><td class="name">Total</td><td><b>${fmt(c.total)}</b></td><td><b>${fmt(c.total)}</b></td><td></td></tr></tbody></table>`;
-  $('#transfers').innerHTML = !c.total ? '<p class="hint">Pas encore de dépense.</p>' :
+  }<tr><td class="name">Total</td><td><b>${fmt(c.total)}</b></td><td><b>${fmt(c.total)}</b></td><td></td></tr></tbody></table>${
+    c.received ? `<p class="ro-note" style="margin-top:10px">💶 ${fmt(c.total + c.received)} de dépenses − ${fmt(c.received)} d'argent reçu = ${fmt(c.total)} à partager. L'argent reçu est enlevé de « A payé » pour celui qui l'a encaissé.</p>` : ''}`;
+  $('#transfers').innerHTML = !live().length ? '<p class="hint">Pas encore de dépense.</p>' :
     !c.moves.length ? '<div class="ok">🎉 Tout le monde est à égalité, personne ne doit rien !</div>' :
     c.moves.map(m => `<div class="transfer">${dot(person(m.from))} ${esc(pname(m.from))} <span class="arrow">donne à</span> ${dot(person(m.to))} ${esc(pname(m.to))} <span class="money">${fmt(m.v)}</span></div>`).join('');
 }
@@ -940,7 +947,7 @@ $('#people').onclick = async e => {
 };
 
 /* ---------- Fiche ticket ---------- */
-let editing = null, fPhoto = null, fPhotoChanged = false, fPayer = null, fSplit = [], prevURL = null;
+let editing = null, fPhoto = null, fPhotoChanged = false, fPayer = null, fSplit = [], fIn = false, prevURL = null;
 function openSheet(t){
   if (!myId()) return askMe(() => openSheet(t));
   editing = t || null;
@@ -951,19 +958,32 @@ function openSheet(t){
   if (ro){ const who = [...new Set([t.payer, t.by].filter(Boolean))].map(pname).join(' ou ');
     $('#roNote').textContent = `🔒 Tu peux regarder ce ticket, mais seul ${who} peut le modifier.`; }
   $('#saveBtn').hidden = ro;
-  $('#sheetTitle').textContent = t ? 'Modifier le ticket' : 'Nouveau ticket';
+  fIn = !!t && t.amount < 0;
   fPhoto = t ? t.photo : null; fPhotoChanged = false;
   fPayer = t ? t.payer : myId();
   fSplit = t && t.split && t.split.length ? t.split.filter(id=>person(id)) : people.map(p=>p.id);
-  $('#fAmount').value = t ? (t.amount/100).toFixed(2).replace('.', ',') : '';
+  $('#fAmount').value = t ? (Math.abs(t.amount)/100).toFixed(2).replace('.', ',') : '';
   $('#fDesc').value = t ? t.desc : '';
   $('#fDate').value = t ? t.date : new Date().toISOString().slice(0,10);
   $('#delBtn').hidden = !t || ro;
-  drawPhoto(); drawChips();
-  if (ro){ $('#sheetTitle').textContent = 'Ticket'; $('#photoZone').hidden = true; $('#photoDel').hidden = true; $('#noPhoto').hidden = !!fPhoto || !!t.photoAt; }
+  drawPhoto(); drawKind(); drawChips();
+  if (ro){ $('#sheetTitle').textContent = fIn ? 'Argent reçu' : 'Ticket'; $('#photoZone').hidden = true; $('#photoDel').hidden = true; $('#noPhoto').hidden = !!fPhoto || !!t.photoAt; }
   else { $('#photoDel').hidden = false; $('#noPhoto').hidden = true; }
   $('#sheetBg').classList.add('show');
 }
+// Dépense ou argent reçu : mêmes champs, seuls les textes changent (l'argent reçu est enregistré en négatif)
+function drawKind(){
+  document.querySelectorAll('#fKind [data-k]').forEach(b => b.classList.toggle('on', (b.dataset.k === 'in') === fIn));
+  const sub = x => ` <span style="color:var(--muted);font-weight:600">${x}</span>`;
+  $('#kindHint').hidden = !fIn;
+  $('#sheetTitle').textContent = fIn ? (editing ? 'Modifier l\'argent reçu' : 'Argent reçu') : editing ? 'Modifier le ticket' : 'Nouveau ticket';
+  $('#photoLbl').innerHTML = fIn ? 'Photo' + sub('(facultatif)') : 'Photo du ticket';
+  $('#payerLbl').innerHTML = fIn ? 'Qui a reçu l\'argent ?' : 'Payé par';
+  $('#descLbl').innerHTML = fIn ? 'De la part de qui ?' : 'C\'est quoi ?' + sub('(magasin, cadeau…)');
+  $('#fDesc').placeholder = fIn ? 'Ex. : les amis' : 'Ex. : Carrefour, courses du réveillon';
+  $('#splitLbl').textContent = fIn ? 'Ça baisse la part de' : 'Partagé entre';
+}
+$('#fKind').onclick = e => { const b = e.target.closest('[data-k]'); if (b){ fIn = b.dataset.k === 'in'; drawKind(); drawChips(); } };
 function closeSheet(){ $('#sheetBg').classList.remove('show'); if (prevURL){ URL.revokeObjectURL(prevURL); prevURL=null; } editing = null; }
 function drawPhoto(){
   if (prevURL){ URL.revokeObjectURL(prevURL); prevURL = null; }
@@ -976,7 +996,7 @@ function drawChips(){
   $('#fPayer').innerHTML = people.map(p => `<button class="chip ${fPayer===p.id?'on':''}" data-p="${esc(p.id)}">${esc(p.name)}</button>`).join('');
   $('#fSplit').innerHTML = people.map(p => `<button class="chip ${fSplit.includes(p.id)?'on':''}" data-s="${esc(p.id)}">${esc(p.name)}</button>`).join('');
   const a = parseAmount($('#fAmount').value);
-  $('#splitNote').textContent = fSplit.length === people.length ? 'Tout le monde paie sa part.' :
+  $('#splitNote').textContent = fSplit.length === people.length ? (fIn ? `La part de tout le monde baisse${a ? ` (environ ${fmt(Math.round(a/fSplit.length))} chacun)` : ''}.` : 'Tout le monde paie sa part.') :
     fSplit.length ? `Seulement ${fSplit.length} personne${fSplit.length>1?'s':''}${a?` : ${fmt(Math.round(a/fSplit.length))} chacun environ`:''}.` : 'Choisis au moins une personne.';
 }
 $('#fAmount').addEventListener('input', drawChips);
@@ -1022,18 +1042,18 @@ function shrink(file){
 $('#saveBtn').onclick = async () => {
   const amount = parseAmount($('#fAmount').value);
   if (!amount) { $('#fAmount').focus(); return toast('Écris le montant (ex. : 24,90)'); }
-  if (!fPayer) return toast('Choisis qui a payé');
+  if (!fPayer) return toast(fIn ? 'Choisis qui a reçu l\'argent' : 'Choisis qui a payé');
   if (!fSplit.length) return toast('Choisis entre qui on partage');
   if (editing && !canEdit(editing)) return toast('Ce ticket n\'est pas à toi');
   const isNew = !editing;
   const t = editing || {id:uid(), photoAt:0, havePhotoAt:0, photoPushedAt:0, by:myId()};
-  Object.assign(t, {amount, payer:fPayer, desc:$('#fDesc').value.trim(), date:$('#fDate').value,
+  Object.assign(t, {amount: fIn ? -amount : amount, payer:fPayer, desc:$('#fDesc').value.trim(), date:$('#fDate').value,
     split: fSplit.length === people.length ? [] : fSplit.slice(), updatedAt:Date.now(), deleted:false});
   if (fPhotoChanged){ t.photo = fPhoto; t.photoAt = fPhoto ? Date.now() : 0; t.havePhotoAt = t.photoAt; dropURL(t.id); }
   try { await tPut(t); } catch(err){ return toast('Erreur d\'enregistrement (mémoire pleine ?)'); }
   if (isNew) tickets.push(t);
   lastPayer = fPayer; kvSet('lastPayer', fPayer);
-  closeSheet(); render(); toast(isNew ? 'Ticket ajouté ✅' : 'Ticket modifié ✅');
+  closeSheet(); render(); toast(fIn ? 'Argent reçu noté ✅' : isNew ? 'Ticket ajouté ✅' : 'Ticket modifié ✅');
   pushTicket(t);
 };
 $('#delBtn').onclick = async () => {
@@ -1324,7 +1344,7 @@ $('#inviteBtn').onclick = async () => {
 /* ---------- Partage du bilan et sauvegarde par fichier ---------- */
 function bilanText(){
   const c = compute();
-  let s = `🎄 Dépenses de Noël — total ${fmt(c.total)}\n\n`;
+  let s = `🎄 Dépenses de Noël — total ${fmt(c.total)}\n${c.received ? `(${fmt(c.total + c.received)} de dépenses − ${fmt(c.received)} d'argent reçu)\n` : ''}\n`;
   people.forEach(p => s += `• ${p.name} : a payé ${fmt(c.paid[p.id])}, sa part ${fmt(c.owe[p.id])}\n`);
   s += '\n🤝 Pour être quittes :\n';
   s += c.moves.length ? c.moves.map(m => `• ${pname(m.from)} donne ${fmt(m.v)} à ${pname(m.to)}`).join('\n') : '• Personne ne doit rien 🎉';
